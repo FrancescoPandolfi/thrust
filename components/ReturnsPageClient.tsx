@@ -20,6 +20,7 @@ type TodaySummary = {
   returnEur: number | null;
   returnPct: number | null;
   inProgress: boolean;
+  openingSource?: "previous_close" | "snapshot" | null;
 };
 
 type Props = {

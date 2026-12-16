@@ -114,6 +114,15 @@ function convertToEur(price: number, currency: string, fx: FxRates): number {
 function applyPriceEur(quotes: Map<string, Quote>, fx: FxRates): void {
   for (const quote of quotes.values()) {
     quote.priceEur = convertToEur(quote.price, quote.currency, fx);
+    if (quote.previousClose != null && quote.previousClose > 0) {
+      quote.previousCloseEur = convertToEur(
+        quote.previousClose,
+        quote.currency,
+        fx,
+      );
+    } else {
+      quote.previousCloseEur = undefined;
+    }
   }
 }
 
@@ -261,25 +270,84 @@ function normalizeYahooPrice(
 }
 
 type YahooQuote = {
+  symbol?: string;
   regularMarketPrice?: number;
+  regularMarketPreviousClose?: number;
   currency?: string;
 };
 
-async function fetchYahooQuote(
-  yahooSymbol: string,
-): Promise<{ price: number; currency: string } | null> {
+type YahooPriceQuote = {
+  price: number;
+  previousClose: number | null;
+  currency: string;
+};
+
+function parseYahooQuote(quote: YahooQuote): YahooPriceQuote | null {
+  const rawPrice = quote.regularMarketPrice;
+  if (rawPrice == null || rawPrice <= 0) return null;
+  const normalized = normalizeYahooPrice(rawPrice, quote.currency ?? "EUR");
+  const rawPrev = quote.regularMarketPreviousClose;
+  let previousClose: number | null = null;
+  if (rawPrev != null && rawPrev > 0) {
+    previousClose = normalizeYahooPrice(rawPrev, quote.currency ?? "EUR").price;
+  }
+  return {
+    price: normalized.price,
+    previousClose,
+    currency: normalized.currency,
+  };
+}
+
+async function fetchYahooQuotesBySymbol(
+  yahooSymbols: string[],
+): Promise<Map<string, YahooPriceQuote>> {
+  const results = new Map<string, YahooPriceQuote>();
+  if (yahooSymbols.length === 0) return results;
+
+  const missing = new Set(yahooSymbols.map((symbol) => symbol.toUpperCase()));
+
   try {
-    const quote = (await yahooFinance.quote(yahooSymbol)) as YahooQuote;
-    const rawPrice = quote.regularMarketPrice;
-    if (rawPrice == null || rawPrice <= 0) return null;
-    return normalizeYahooPrice(rawPrice, quote.currency ?? "EUR");
+    const raw = (await yahooFinance.quote(yahooSymbols)) as
+      | YahooQuote
+      | YahooQuote[];
+    const list = Array.isArray(raw) ? raw : [raw];
+    for (const quote of list) {
+      const symbol = quote.symbol?.toUpperCase();
+      if (!symbol) continue;
+      const parsed = parseYahooQuote(quote);
+      if (!parsed) continue;
+      results.set(symbol, parsed);
+      missing.delete(symbol);
+    }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     if (/429|rate limit|too many/i.test(message)) {
       throw new Error("Yahoo Finance rate limit (429)");
     }
-    throw error;
+    console.error("Yahoo batch quote failed, falling back to sequential:", error);
+    void logProductionError("prices/yahoo-batch", error, {
+      symbols: yahooSymbols.length,
+    });
   }
+
+  for (const yahooSymbol of missing) {
+    try {
+      const quote = (await yahooFinance.quote(yahooSymbol)) as YahooQuote;
+      const parsed = parseYahooQuote(quote);
+      if (parsed) {
+        results.set(yahooSymbol, parsed);
+      }
+    } catch (error) {
+      console.error(`Yahoo quote failed for ${yahooSymbol}:`, error);
+      if (error instanceof Error && error.message.includes("rate limit")) {
+        void logProductionError("prices/yahoo", error, { yahooSymbol });
+        break;
+      }
+    }
+    await sleep(FETCH_DELAY_MS);
+  }
+
+  return results;
 }
 
 async function fetchEtfQuotes(
@@ -296,6 +364,8 @@ async function fetchEtfQuotes(
   if (etfInstruments.length === 0) return new Map();
 
   const results = new Map<string, Quote>();
+  const symbolToInstrument = new Map<string, InstrumentRef>();
+  const yahooSymbols: string[] = [];
 
   for (const instrument of etfInstruments) {
     const yahooSymbol = toYahooSymbol(instrument);
@@ -303,27 +373,35 @@ async function fetchEtfQuotes(
       console.error(`Missing Yahoo symbol for ${quoteKey(instrument)}`);
       continue;
     }
+    const key = yahooSymbol.toUpperCase();
+    symbolToInstrument.set(key, instrument);
+    yahooSymbols.push(yahooSymbol);
+  }
 
-    try {
-      const chart = await fetchYahooQuote(yahooSymbol);
-      if (!chart || chart.price <= 0) continue;
+  if (yahooSymbols.length === 0) return results;
 
+  try {
+    const bySymbol = await fetchYahooQuotesBySymbol(yahooSymbols);
+    const fetchedAt = new Date();
+    for (const [symbol, parsed] of bySymbol) {
+      const instrument = symbolToInstrument.get(symbol);
+      if (!instrument) continue;
       results.set(quoteKey(instrument), {
         ...instrument,
-        price: chart.price,
-        currency: chart.currency,
+        price: parsed.price,
+        currency: parsed.currency,
         priceEur: 0,
-        fetchedAt: new Date(),
+        previousClose: parsed.previousClose ?? undefined,
+        fetchedAt,
       });
-    } catch (error) {
-      console.error(`Yahoo quote failed for ${yahooSymbol}:`, error);
-      if (error instanceof Error && error.message.includes("rate limit")) {
-        void logProductionError("prices/yahoo", error, { yahooSymbol });
-        break;
-      }
     }
-
-    await sleep(FETCH_DELAY_MS);
+  } catch (error) {
+    console.error("Yahoo ETF quote fetch failed:", error);
+    if (error instanceof Error && error.message.includes("rate limit")) {
+      void logProductionError("prices/yahoo", error, {
+        symbols: yahooSymbols.length,
+      });
+    }
   }
 
   return results;

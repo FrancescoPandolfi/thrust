@@ -13,7 +13,7 @@ export default async function HomePage() {
   const [context, { positions, totals, allocation }, today, lastPriceUpdate] =
     await Promise.all([
       getPortfolioContext(),
-      loadPortfolioData(),
+      loadPortfolioData(true),
       getTodaySummary(),
       getLastQuoteRefreshAt(),
     ]);

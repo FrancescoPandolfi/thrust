@@ -11,6 +11,9 @@ export type Quote = InstrumentRef & {
   price: number;
   currency: string;
   priceEur: number;
+  /** Last session close in quote currency (Yahoo); used for intraday day P/L. */
+  previousClose?: number;
+  previousCloseEur?: number;
   fetchedAt: Date;
   stale?: boolean;
 };

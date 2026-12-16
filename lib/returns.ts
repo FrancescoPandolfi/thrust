@@ -9,9 +9,12 @@ import {
 } from "./dates";
 import { getNetFlowsByDate } from "./capital-flows";
 import { getPortfolioContext } from "./auth";
-import { getPositionsValueEur, getRomeDate } from "./snapshots";
+import { computePortfolio } from "./calculations";
+import { positionToInstrument, quoteKey, type Quote } from "./instruments";
+import { getQuoteMap, hasMissingQuotes } from "./prices";
+import { getRomeDate } from "./snapshots";
 import { getDb } from "./db";
-import { dailySnapshots } from "./schema";
+import { dailySnapshots, positions, type Position } from "./schema";
 
 function toNum(v: string | number | null | undefined): number {
   if (v == null) return 0;
@@ -299,27 +302,73 @@ export async function getSnapshotsForChart(
   }));
 }
 
+export type TodayOpeningSource = "previous_close" | "snapshot";
+
+/** Mark-to-market at previous close when every position has a Yahoo prev-close. */
+function previousCloseValueEur(
+  posRows: Position[],
+  quotes: Map<string, Quote>,
+): number | null {
+  if (posRows.length === 0) return 0;
+
+  let total = 0;
+  for (const pos of posRows) {
+    const quote = quotes.get(quoteKey(positionToInstrument(pos)));
+    const prevEur = quote?.previousCloseEur;
+    if (prevEur == null || prevEur <= 0) return null;
+    total += toNum(pos.shares) * prevEur;
+  }
+  return total;
+}
+
 export async function getTodaySummary() {
   const portfolioIds = await resolvePortfolioIds();
   const today = getRomeDate();
 
   const nextSnap = await getNextSnapshot(today, portfolioIds);
 
-  let liveValue: number | null = null;
+  const db = getDb();
+  const posRows = await db
+    .select()
+    .from(positions)
+    .where(inArray(positions.portfolioId, portfolioIds))
+    .orderBy(positions.sortOrder);
+
+  const instruments = posRows.map(positionToInstrument);
+  let quotes: Map<string, Quote>;
   try {
-    liveValue = await getPositionsValueEur(false, portfolioIds);
+    // Force a live Yahoo pull so we have previousClose (not stored in cache) and
+    // intraday last prices. Batch quote keeps this to one request.
+    quotes = await getQuoteMap(instruments, {
+      refresh: true,
+      force: true,
+      bypassCooldown: true,
+    });
+    if (hasMissingQuotes([...quotes.values()])) {
+      quotes = await getQuoteMap(instruments, { refresh: false });
+    }
   } catch {
-    liveValue = null;
+    quotes = await getQuoteMap(instruments, { refresh: false });
   }
 
-  // Opening value comes from today's midnight snapshot only. Falling back to an
-  // older snapshot would measure multiple days, not today's return.
-  const startValue = await getOpeningValueEur(today, portfolioIds);
-  const endValue = liveValue;
+  const { totals } = computePortfolio(posRows, [], quotes, false);
+  const endValue = totals.positionsValueEur;
+
+  // Prefer previous close (broker-style day P/L). Fall back to midnight snapshot
+  // when prev-close is missing (e.g. pure CoinGecko crypto). Never use an older
+  // day's snapshot — that would span multiple sessions.
+  const prevCloseOpen = previousCloseValueEur(posRows, quotes);
+  let startValue: number | null = prevCloseOpen;
+  let openingSource: TodayOpeningSource | null =
+    prevCloseOpen != null ? "previous_close" : null;
+  if (startValue == null) {
+    startValue = await getOpeningValueEur(today, portfolioIds);
+    openingSource = startValue != null ? "snapshot" : null;
+  }
 
   let returnEur: number | null = null;
   let returnPct: number | null = null;
-  if (startValue != null && endValue != null) {
+  if (startValue != null) {
     const flowsByDate = await getNetFlowsByDate(today, today, portfolioIds);
     const netFlowEur = flowsByDate.get(today) ?? 0;
     returnEur = endValue - startValue - netFlowEur;
@@ -333,5 +382,6 @@ export async function getTodaySummary() {
     returnEur,
     returnPct,
     inProgress: nextSnap == null,
+    openingSource,
   };
 }

@@ -10,6 +10,7 @@ type Props = {
   returnEur: number | null;
   returnPct: number | null;
   inProgress: boolean;
+  openingSource?: "previous_close" | "snapshot" | null;
 };
 
 export function ReturnsSummary({
@@ -19,6 +20,7 @@ export function ReturnsSummary({
   returnEur,
   returnPct,
   inProgress,
+  openingSource = null,
 }: Props) {
   const plColor =
     returnEur != null && returnEur >= 0 ? "text-emerald-400" : "text-rose-400";
@@ -32,6 +34,15 @@ export function ReturnsSummary({
         }`
       : "—";
 
+  const openingHint =
+    openingSource === "previous_close"
+      ? "Previous close"
+      : openingSource === "snapshot"
+        ? "Midnight snapshot"
+        : inProgress
+          ? "Midnight snapshot"
+          : undefined;
+
   return (
     <div className="grid grid-cols-2 gap-3">
       <MetricCard
@@ -41,7 +52,7 @@ export function ReturnsSummary({
       />
       <MetricCard
         label="Opening value"
-        hint={inProgress ? "Midnight snapshot" : undefined}
+        hint={openingHint}
         value={startValueEur != null ? formatEur(startValueEur) : "—"}
       />
       <MetricCard

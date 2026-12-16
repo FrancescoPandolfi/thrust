@@ -112,7 +112,7 @@ Write operations are blocked server-side for viewers, not only in the UI.
 - One snapshot per calendar day (`daily_snapshots.date` primary key).
 - **Daily return for day D** = snapshot(D+1) − snapshot(D) − net capital flows on D. Flows are recorded when you change load value (buy/sell) or add/remove positions; each row stores the position title, EUR amount, and share delta. `startValueEur` is snapshot(D), `endValueEur` is snapshot(D+1); `returnEur` and `returnPct` are derived in code, not stored.
 - `return_pct` is a **decimal ratio** (e.g. `0.00535` = 0.54%). The UI formats it for display.
-- **Today** uses **today’s** midnight snapshot as start and live portfolio value as end. Without today’s opening row, the UI shows “—”.
+- **Today** uses live quotes (refreshed when stale) as the end value. Opening is **previous close** from Yahoo when available (broker-style day P/L); otherwise today’s midnight snapshot. Without an opening baseline, the UI shows “—”.
 
 ## Scripts
 
