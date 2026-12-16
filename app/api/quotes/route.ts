@@ -9,6 +9,7 @@ import { allQuotesStale, getQuotes } from "@/lib/prices";
 import {
   quotesRefreshFailed,
   refreshAllPositionQuotes,
+  refreshStalePositionQuotes,
 } from "@/lib/refresh-quotes";
 import { getDb } from "@/lib/db";
 import { positionToInstrument } from "@/lib/instruments";
@@ -58,7 +59,7 @@ export async function GET() {
   }
 }
 
-export async function POST() {
+export async function POST(request: Request) {
   if (!(await isAuthenticated())) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
@@ -68,9 +69,22 @@ export async function POST() {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
+  let mode: "manual" | "auto" = "manual";
   try {
-    const result = await refreshAllPositionQuotes();
+    const body = (await request.json()) as { mode?: string };
+    if (body?.mode === "auto") mode = "auto";
+  } catch {
+    // Empty body = manual refresh (Refresh prices button).
+  }
+
+  try {
+    const result =
+      mode === "auto"
+        ? await refreshStalePositionQuotes()
+        : await refreshAllPositionQuotes();
     const quotes = [...result.quotes.values()];
+
+    const didFetch = "didFetch" in result ? result.didFetch : true;
 
     if (quotesRefreshFailed(result.quotes) && allQuotesStale(quotes)) {
       return NextResponse.json(
@@ -79,21 +93,36 @@ export async function POST() {
             "Market data provider rate-limited requests. Wait a few minutes, then try again.",
           rateLimited: true,
           quotes,
+          didFetch,
         },
         { status: 429 },
       );
     }
 
-    return NextResponse.json({ quotes });
+    return NextResponse.json({
+      quotes,
+      didFetch,
+      refreshed: result.refreshed,
+      skipped: result.skipped,
+    });
   } catch (error) {
     console.error(error);
+    const message = error instanceof Error ? error.message : String(error);
+    const cooldown = /please wait/i.test(message);
+    if (cooldown && mode === "auto") {
+      return NextResponse.json({
+        quotes: [],
+        didFetch: false,
+        skippedDueToCooldown: true,
+      });
+    }
     await logProductionError("api/quotes", error);
     return NextResponse.json(
       {
         error: productionErrorMessage(error, "Failed to refresh quotes"),
-        rateLimited: true,
+        rateLimited: !cooldown,
       },
-      { status: 429 },
+      { status: cooldown ? 200 : 429 },
     );
   }
 }

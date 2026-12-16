@@ -10,13 +10,23 @@ import {
   quoteKey,
   type InstrumentRef,
 } from "./instruments";
-import { getQuoteMap, hasMissingQuotes, type Quote } from "./prices";
+import {
+  getQuoteMap,
+  hasMissingQuotes,
+  refreshPortfolioQuotes,
+  type Quote,
+} from "./prices";
 import { positions, priceCache } from "./schema";
 
 export type RefreshQuotesResult = {
   quotes: Map<string, Quote>;
   refreshed: number;
   skipped: number;
+};
+
+export type SoftRefreshQuotesResult = RefreshQuotesResult & {
+  /** True only when at least one instrument was fetched from a provider. */
+  didFetch: boolean;
 };
 
 async function resolvePortfolioIds(): Promise<string[]> {
@@ -30,30 +40,83 @@ async function resolvePortfolioIds(): Promise<string[]> {
   return [context.id];
 }
 
-export async function refreshAllPositionQuotes(): Promise<RefreshQuotesResult> {
+async function loadPortfolioInstruments() {
   const portfolioIds = await resolvePortfolioIds();
   const db = getDb();
   const rows = await db
     .select()
     .from(positions)
     .where(inArray(positions.portfolioId, portfolioIds));
-  const instruments = rows.map(positionToInstrument);
+  return rows.map(positionToInstrument);
+}
 
-  const quotes = await getQuoteMap(instruments, {
-    refresh: true,
-    bypassCooldown: true,
-  });
-
+function countFreshQuotes(
+  quotes: Map<string, Quote>,
+  instrumentCount: number,
+): RefreshQuotesResult {
   let refreshed = 0;
   for (const quote of quotes.values()) {
     if (quote.price > 0 && !quote.stale) refreshed++;
   }
-
   return {
     quotes,
     refreshed,
-    skipped: instruments.length - refreshed,
+    skipped: instrumentCount - refreshed,
   };
+}
+
+/** Manual refresh: may bypass in-process cooldown. Still only re-fetches stale rows unless forced elsewhere. */
+export async function refreshAllPositionQuotes(): Promise<RefreshQuotesResult> {
+  const instruments = await loadPortfolioInstruments();
+  const quotes = await getQuoteMap(instruments, {
+    refresh: true,
+    bypassCooldown: true,
+  });
+  return countFreshQuotes(quotes, instruments.length);
+}
+
+/**
+ * Auto / background refresh: never bypasses cooldown, never forces fresh
+ * instruments that are still within TTL. Safe against Yahoo rate limits.
+ */
+export async function refreshStalePositionQuotes(): Promise<SoftRefreshQuotesResult> {
+  const instruments = await loadPortfolioInstruments();
+  const before = await getQuoteMap(instruments, { refresh: false });
+  const neededRefresh =
+    instruments.length === 0
+      ? false
+      : [...before.values()].some(
+          (quote) => quote.price <= 0 || Boolean(quote.stale),
+        ) || before.size < instruments.filter(hasInstrumentId).length;
+
+  if (!neededRefresh) {
+    return {
+      ...countFreshQuotes(before, instruments.length),
+      didFetch: false,
+    };
+  }
+
+  try {
+    const { updated } = await refreshPortfolioQuotes(instruments, {
+      force: false,
+      bypassCooldown: false,
+    });
+    const quotes = await getQuoteMap(instruments, { refresh: false });
+    return {
+      ...countFreshQuotes(quotes, instruments.length),
+      didFetch: updated.length > 0,
+    };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (/please wait|rate limit|429/i.test(message)) {
+      const quotes = await getQuoteMap(instruments, { refresh: false });
+      return {
+        ...countFreshQuotes(quotes, instruments.length),
+        didFetch: false,
+      };
+    }
+    throw error;
+  }
 }
 
 export function quotesRefreshFailed(quotes: Map<string, Quote>): boolean {

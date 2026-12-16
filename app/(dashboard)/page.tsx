@@ -1,6 +1,5 @@
 import { PortfolioOverview } from "@/components/PortfolioOverview";
 import { PortfolioTable } from "@/components/PortfolioTable";
-import { RefreshPricesButton } from "@/components/RefreshPricesButton";
 import { getPortfolioContext } from "@/lib/auth";
 import { formatDateTime } from "@/lib/format";
 import { loadPortfolioData } from "@/lib/portfolio";
@@ -52,8 +51,10 @@ export default async function HomePage() {
           <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
             {canRefreshPrices ? (
               <>
-                Prices are missing or outdated. Click <strong>Refresh prices</strong>{" "}
-                once — if the data provider rate-limits you, wait a few minutes and try again.
+                Prices are missing or outdated. They refresh automatically every
+                few minutes while this tab is open — or use{" "}
+                <strong>Refresh prices</strong> once. If the provider
+                rate-limits you, auto-refresh backs off for ~20 minutes.
               </>
             ) : (
               <>Prices are missing or outdated. Contact a portfolio admin to refresh market data.</>
@@ -73,7 +74,6 @@ export default async function HomePage() {
 
         <PortfolioTable positions={positions} totals={totals} readOnly={readOnly} />
       </div>
-      {canRefreshPrices && <RefreshPricesButton />}
     </>
   );
 }

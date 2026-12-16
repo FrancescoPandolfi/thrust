@@ -18,11 +18,13 @@ import {
   toYahooSymbol,
 } from "./instruments";
 import { loadMarketContext } from "./market-data";
+import {
+  MIN_FETCH_INTERVAL_MS,
+  QUOTE_STALE_AFTER_MS,
+} from "./quote-refresh-policy";
 import { priceCache } from "./schema";
 
-const QUOTE_STALE_AFTER_MS = 30 * 60 * 1000;
 const CACHE_TTL_MS = QUOTE_STALE_AFTER_MS;
-const MIN_FETCH_INTERVAL_MS = 2 * 60 * 1000;
 const FETCH_DELAY_MS = 800;
 
 const yahooFinance = new YahooFinance({ suppressNotices: ["yahooSurvey"] });
