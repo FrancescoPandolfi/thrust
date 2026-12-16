@@ -9,6 +9,7 @@ import type {
   ChartPoint,
   DailyReturnRow,
   MonthlyReturnRow,
+  TodayAttributionRow,
   WeeklyReturnRow,
 } from "@/lib/returns";
 import { formatDate, formatMonthYear } from "@/lib/format";
@@ -20,7 +21,9 @@ type TodaySummary = {
   returnEur: number | null;
   returnPct: number | null;
   inProgress: boolean;
-  openingSource?: "previous_close" | "snapshot" | null;
+  openingSource?: "snapshot" | null;
+  netFlowEur?: number;
+  attribution?: TodayAttributionRow[];
 };
 
 type Props = {

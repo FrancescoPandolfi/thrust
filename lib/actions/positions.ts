@@ -67,6 +67,8 @@ export async function updatePosition(
 
   validateInstrument(instrument, isCrypto);
 
+  // Capital flows keep today's book P&L coherent: return = V_now − open − flows,
+  // so load added today is not counted as performance.
   const loadDelta = data.loadValueEur - toNum(current.loadValueEur);
   const sharesDelta = data.shares - toNum(current.shares);
   if (loadDelta !== 0) {

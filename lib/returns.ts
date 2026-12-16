@@ -7,7 +7,11 @@ import {
   startOfWeek,
   subDays,
 } from "./dates";
-import { getNetFlowsByDate } from "./capital-flows";
+import {
+  getCapitalFlowDetails,
+  getNetFlowsByDate,
+  type CapitalFlowDetail,
+} from "./capital-flows";
 import { getPortfolioContext } from "./auth";
 import { computePortfolio } from "./calculations";
 import { positionToInstrument, quoteKey, type Quote } from "./instruments";
@@ -302,23 +306,105 @@ export async function getSnapshotsForChart(
   }));
 }
 
-export type TodayOpeningSource = "previous_close" | "snapshot";
+export type TodayOpeningSource = "snapshot";
 
-/** Mark-to-market at previous close when every position has a Yahoo prev-close. */
-function previousCloseValueEur(
+export type TodayAttributionRow = {
+  positionId: string | null;
+  title: string;
+  overnightShares: number;
+  boughtShares: number;
+  soldShares: number;
+  overnightEur: number | null;
+  boughtTodayEur: number | null;
+  soldTodayEur: number | null;
+  totalEur: number | null;
+};
+
+/**
+ * Position-level check that new investments stay coherent:
+ * overnight ≈ qty_held_from_prior × (last − prevClose);
+ * bought today ≈ mark − load (≈ 0 right after a buy);
+ * sold today ≈ exit mark vs prevClose.
+ */
+function buildTodayAttribution(
   posRows: Position[],
   quotes: Map<string, Quote>,
-): number | null {
-  if (posRows.length === 0) return 0;
+  flowDetails: CapitalFlowDetail[],
+): TodayAttributionRow[] {
+  const flowsByPosition = new Map<string, CapitalFlowDetail[]>();
+  for (const flow of flowDetails) {
+    if (!flow.positionId) continue;
+    const list = flowsByPosition.get(flow.positionId) ?? [];
+    list.push(flow);
+    flowsByPosition.set(flow.positionId, list);
+  }
 
-  let total = 0;
+  const rows: TodayAttributionRow[] = [];
+
   for (const pos of posRows) {
     const quote = quotes.get(quoteKey(positionToInstrument(pos)));
-    const prevEur = quote?.previousCloseEur;
-    if (prevEur == null || prevEur <= 0) return null;
-    total += toNum(pos.shares) * prevEur;
+    const sharesNow = toNum(pos.shares);
+    const flows = flowsByPosition.get(pos.id) ?? [];
+    let boughtShares = 0;
+    let soldShares = 0;
+    let buyAmountEur = 0;
+    let sellAmountEur = 0;
+
+    for (const flow of flows) {
+      const delta = flow.sharesDelta ?? 0;
+      if (delta > 0) {
+        boughtShares += delta;
+        buyAmountEur += flow.amountEur;
+      } else if (delta < 0) {
+        soldShares += Math.abs(delta);
+        sellAmountEur += Math.abs(flow.amountEur);
+      }
+    }
+
+    const overnightShares = Math.max(0, sharesNow - boughtShares);
+    const lastEur = quote?.priceEur && quote.priceEur > 0 ? quote.priceEur : null;
+    const prevEur =
+      quote?.previousCloseEur && quote.previousCloseEur > 0
+        ? quote.previousCloseEur
+        : null;
+
+    let overnightEur: number | null = null;
+    let boughtTodayEur: number | null = null;
+    let soldTodayEur: number | null = null;
+
+    if (lastEur != null && prevEur != null) {
+      overnightEur = overnightShares * (lastEur - prevEur);
+      boughtTodayEur =
+        boughtShares > 0 ? boughtShares * lastEur - buyAmountEur : 0;
+      if (soldShares > 0) {
+        const sellPriceEur = sellAmountEur / soldShares;
+        soldTodayEur = soldShares * (sellPriceEur - prevEur);
+      } else {
+        soldTodayEur = 0;
+      }
+    } else if (boughtShares > 0 && lastEur != null) {
+      boughtTodayEur = boughtShares * lastEur - buyAmountEur;
+    }
+
+    const parts = [overnightEur, boughtTodayEur, soldTodayEur];
+    const totalEur = parts.every((p) => p != null)
+      ? (overnightEur ?? 0) + (boughtTodayEur ?? 0) + (soldTodayEur ?? 0)
+      : null;
+
+    rows.push({
+      positionId: pos.id,
+      title: pos.title,
+      overnightShares,
+      boughtShares,
+      soldShares,
+      overnightEur,
+      boughtTodayEur,
+      soldTodayEur,
+      totalEur,
+    });
   }
-  return total;
+
+  return rows.sort((a, b) => a.title.localeCompare(b.title));
 }
 
 export async function getTodaySummary() {
@@ -337,13 +423,8 @@ export async function getTodaySummary() {
   const instruments = posRows.map(positionToInstrument);
   let quotes: Map<string, Quote>;
   try {
-    // Force a live Yahoo pull so we have previousClose (not stored in cache) and
-    // intraday last prices. Batch quote keeps this to one request.
-    quotes = await getQuoteMap(instruments, {
-      refresh: true,
-      force: true,
-      bypassCooldown: true,
-    });
+    // Refresh only when stale — cooldown still applies (no force bypass).
+    quotes = await getQuoteMap(instruments, { refresh: true });
     if (hasMissingQuotes([...quotes.values()])) {
       quotes = await getQuoteMap(instruments, { refresh: false });
     }
@@ -354,34 +435,36 @@ export async function getTodaySummary() {
   const { totals } = computePortfolio(posRows, [], quotes, false);
   const endValue = totals.positionsValueEur;
 
-  // Prefer previous close (broker-style day P/L). Fall back to midnight snapshot
-  // when prev-close is missing (e.g. pure CoinGecko crypto). Never use an older
-  // day's snapshot — that would span multiple sessions.
-  const prevCloseOpen = previousCloseValueEur(posRows, quotes);
-  let startValue: number | null = prevCloseOpen;
-  let openingSource: TodayOpeningSource | null =
-    prevCloseOpen != null ? "previous_close" : null;
-  if (startValue == null) {
-    startValue = await getOpeningValueEur(today, portfolioIds);
-    openingSource = startValue != null ? "snapshot" : null;
-  }
+  // Bank-style book P&L: opening is today's SOD snapshot on prior holdings/marks,
+  // never shares_now × prevClose (that breaks same-day investments).
+  const startValue = await getOpeningValueEur(today, portfolioIds);
+  const openingSource: TodayOpeningSource | null =
+    startValue != null ? "snapshot" : null;
+
+  const [flowsByDate, flowDetails] = await Promise.all([
+    getNetFlowsByDate(today, today, portfolioIds),
+    getCapitalFlowDetails(today, today, portfolioIds),
+  ]);
+  const netFlowEur = flowsByDate.get(today) ?? 0;
 
   let returnEur: number | null = null;
   let returnPct: number | null = null;
   if (startValue != null) {
-    const flowsByDate = await getNetFlowsByDate(today, today, portfolioIds);
-    const netFlowEur = flowsByDate.get(today) ?? 0;
     returnEur = endValue - startValue - netFlowEur;
     returnPct = startValue > 0 ? returnEur / startValue : 0;
   }
+
+  const attribution = buildTodayAttribution(posRows, quotes, flowDetails);
 
   return {
     date: today,
     startValueEur: startValue,
     endValueEur: endValue,
+    netFlowEur,
     returnEur,
     returnPct,
     inProgress: nextSnap == null,
     openingSource,
+    attribution,
   };
 }

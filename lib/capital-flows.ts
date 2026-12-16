@@ -93,6 +93,54 @@ export async function getNetFlowsByDate(
   return byDate;
 }
 
+export type CapitalFlowDetail = {
+  id: string;
+  date: string;
+  portfolioId: string;
+  positionId: string | null;
+  amountEur: number;
+  title: string | null;
+  sharesDelta: number | null;
+};
+
+/** Flow rows in [from, to] with position linkage for day-P/L attribution. */
+export async function getCapitalFlowDetails(
+  from: string,
+  to: string,
+  portfolioIds?: string[],
+): Promise<CapitalFlowDetail[]> {
+  const ids = portfolioIds ?? (await resolvePortfolioIds());
+  const db = getDb();
+  const rows = await db
+    .select({
+      id: capitalFlows.id,
+      date: capitalFlows.date,
+      portfolioId: capitalFlows.portfolioId,
+      positionId: capitalFlows.positionId,
+      amountEur: capitalFlows.amountEur,
+      title: capitalFlows.title,
+      sharesDelta: capitalFlows.sharesDelta,
+    })
+    .from(capitalFlows)
+    .where(
+      and(
+        inArray(capitalFlows.portfolioId, ids),
+        gte(capitalFlows.date, from),
+        lte(capitalFlows.date, to),
+      ),
+    );
+
+  return rows.map((row) => ({
+    id: row.id,
+    date: String(row.date),
+    portfolioId: row.portfolioId,
+    positionId: row.positionId,
+    amountEur: toNum(row.amountEur),
+    title: row.title,
+    sharesDelta: row.sharesDelta != null ? toNum(row.sharesDelta) : null,
+  }));
+}
+
 export async function getCapitalFlowsByMonth(
   portfolioIds?: string[],
 ): Promise<CapitalFlowMonthRow[]> {
