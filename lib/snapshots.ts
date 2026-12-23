@@ -1,20 +1,14 @@
 import { and, asc, eq, gte, inArray, lte } from "drizzle-orm";
 import { computePortfolio } from "./calculations";
 import { getPortfolioContext } from "./auth";
+import { getRomeDate } from "./dates";
 import { getDb } from "./db";
 import { getQuoteMap, hasMissingQuotes } from "./prices";
 import { positionToInstrument } from "./instruments";
 import { dailySnapshots, portfolios, positions } from "./schema";
 import { listAllPortfolios } from "./portfolios";
 
-export function getRomeDate(date = new Date()): string {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Europe/Rome",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(date);
-}
+export { getRomeDate };
 
 /** Hour 0–23 in Europe/Rome (hourCycle h23 so midnight is 0, not 24). */
 export function getRomeHour(date = new Date()): number {

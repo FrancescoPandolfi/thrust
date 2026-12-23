@@ -2,6 +2,7 @@ import { ReturnsPageClient } from "@/components/ReturnsPageClient";
 import {
   getSnapshotsForChart,
   getDailyReturns,
+  getGrowthReport,
   getTodaySummary,
   getWeeklyReturns,
   getMonthlyReturns,
@@ -36,8 +37,10 @@ export default async function ReturnsPage({ searchParams }: Props) {
   const params = await searchParams;
   const from = rangeToFrom(params.range);
 
-  const [today, daily, weekly, monthly, chart] = await Promise.all([
-    getTodaySummary(),
+  const todayPromise = getTodaySummary();
+  const [today, growth, daily, weekly, monthly, chart] = await Promise.all([
+    todayPromise,
+    todayPromise.then((summary) => getGrowthReport(summary.endValueEur)),
     getDailyReturns(from),
     getWeeklyReturns(from),
     getMonthlyReturns(from),
@@ -47,6 +50,7 @@ export default async function ReturnsPage({ searchParams }: Props) {
   return (
     <ReturnsPageClient
       today={today}
+      growth={growth}
       daily={daily}
       weekly={weekly}
       monthly={monthly}

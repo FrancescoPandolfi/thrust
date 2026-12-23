@@ -27,6 +27,7 @@ export function TodayAttributionTable({ rows, bookReturnEur }: Props) {
     0,
   );
   const hasComplete = rows.every((row) => row.totalEur != null);
+  const hasAny = rows.some((row) => row.totalEur != null);
 
   return (
     <section className="space-y-3">
@@ -98,9 +99,9 @@ export function TodayAttributionTable({ rows, bookReturnEur }: Props) {
                 {!hasComplete && " (partial — missing prev close on some lines)"}
               </td>
               <td
-                className={`px-3 py-2 text-right font-mono tabular-nums ${plClass(attribSum)}`}
+                className={`px-3 py-2 text-right font-mono tabular-nums ${plClass(hasAny ? attribSum : null)}`}
               >
-                {formatSignedEur(hasComplete ? attribSum : null)}
+                {formatSignedEur(hasAny ? attribSum : null)}
               </td>
             </tr>
             <tr>

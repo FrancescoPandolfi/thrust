@@ -2,6 +2,7 @@ import { and, asc, desc, eq, gt, gte, inArray, lt, lte } from "drizzle-orm";
 import {
   addDays,
   formatIsoDate,
+  getRomeDate,
   parseIsoDate,
   startOfMonth,
   startOfWeek,
@@ -16,7 +17,6 @@ import { getPortfolioContext } from "./auth";
 import { computePortfolio } from "./calculations";
 import { positionToInstrument, quoteKey, type Quote } from "./instruments";
 import { getQuoteMap, hasMissingQuotes } from "./prices";
-import { getRomeDate } from "./snapshots";
 import { getDb } from "./db";
 import { dailySnapshots, positions, type Position } from "./schema";
 
@@ -303,6 +303,100 @@ export async function getSnapshotsForChart(
   return rows.map((row) => ({
     date: row.date,
     positionsValueEur: row.positionsValueEur,
+  }));
+}
+
+export type GrowthRow = {
+  /** "yyyy-MM" for months, "yyyy" for years. */
+  period: string;
+  startDate: string;
+  startValueEur: number;
+  endValueEur: number;
+  /** End − start, including money added or withdrawn. */
+  growthEur: number;
+  /** Null when the period starts from zero. */
+  growthPct: number | null;
+  netFlowEur: number;
+  /** Growth from price moves only (growth − net flows). */
+  marketEur: number;
+  /** Time-weighted, so deposits do not inflate it. */
+  marketPct: number;
+};
+
+export type GrowthYear = GrowthRow & { months: GrowthRow[] };
+
+type GrowthStep = DailyReturnRow & { netFlowEur: number };
+
+function aggregateGrowth(period: string, steps: GrowthStep[]): GrowthRow {
+  const { startValueEur, endValueEur, returnEur, returnPct } =
+    aggregateReturnRows(steps);
+  const growthEur = endValueEur - startValueEur;
+  return {
+    period,
+    startDate: steps[0].date,
+    startValueEur,
+    endValueEur,
+    growthEur,
+    growthPct: startValueEur > 0 ? growthEur / startValueEur : null,
+    netFlowEur: steps.reduce((sum, step) => sum + step.netFlowEur, 0),
+    marketEur: returnEur,
+    marketPct: returnPct,
+  };
+}
+
+function groupByPeriod(
+  steps: GrowthStep[],
+  periodLength: number,
+): [string, GrowthStep[]][] {
+  const groups = new Map<string, GrowthStep[]>();
+  for (const step of steps) {
+    const period = step.date.slice(0, periodLength);
+    const group = groups.get(period) ?? [];
+    group.push(step);
+    groups.set(period, group);
+  }
+  return [...groups.entries()].sort(([a], [b]) => b.localeCompare(a));
+}
+
+/**
+ * Growth per month and year over the full history, newest first. The running
+ * month and year end at the live value, so they include today.
+ */
+export async function getGrowthReport(
+  liveValueEur: number,
+): Promise<GrowthYear[]> {
+  const portfolioIds = await resolvePortfolioIds();
+  const today = getRomeDate();
+  const [snapshots, flowsByDate] = await Promise.all([
+    getAggregatedSnapshotSeries("1970-01-01", today, portfolioIds),
+    getNetFlowsByDate("1970-01-01", today, portfolioIds),
+  ]);
+
+  const steps = snapshots.map((snapshot, i): GrowthStep => {
+    const next = snapshots[i + 1];
+    let netFlowEur = 0;
+    for (const [date, amountEur] of flowsByDate) {
+      // Ranges, not exact dates, so flows on a day without a snapshot still count.
+      if (date >= snapshot.date && (!next || date < next.date)) {
+        netFlowEur += amountEur;
+      }
+    }
+    return {
+      ...computeDailyReturnRow(
+        snapshot.date,
+        snapshot.positionsValueEur,
+        next?.positionsValueEur ?? liveValueEur,
+        netFlowEur,
+      ),
+      netFlowEur,
+    };
+  });
+
+  return groupByPeriod(steps, 4).map(([year, yearSteps]) => ({
+    ...aggregateGrowth(year, yearSteps),
+    months: groupByPeriod(yearSteps, 7).map(([month, monthSteps]) =>
+      aggregateGrowth(month, monthSteps),
+    ),
   }));
 }
 

@@ -1,3 +1,13 @@
+/** Calendar date in Europe/Rome as yyyy-MM-dd. */
+export function getRomeDate(date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Rome",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(date);
+}
+
 /** Calendar date as yyyy-MM-dd (local calendar, no timezone shift). */
 export function formatIsoDate(date: Date): string {
   const year = date.getFullYear();

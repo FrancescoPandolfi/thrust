@@ -2,12 +2,14 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useState } from "react";
+import { GrowthReport } from "@/components/GrowthReport";
 import { ReturnsBarChart } from "@/components/charts/ReturnsBarChart";
 import { ReturnsOverview } from "@/components/ReturnsOverview";
 import { ReturnsTable } from "@/components/ReturnsTable";
 import type {
   ChartPoint,
   DailyReturnRow,
+  GrowthYear,
   MonthlyReturnRow,
   TodayAttributionRow,
   WeeklyReturnRow,
@@ -28,6 +30,7 @@ type TodaySummary = {
 
 type Props = {
   today: TodaySummary;
+  growth: GrowthYear[];
   daily: DailyReturnRow[];
   weekly: WeeklyReturnRow[];
   monthly: MonthlyReturnRow[];
@@ -46,6 +49,7 @@ type Period = "daily" | "weekly" | "monthly";
 
 export function ReturnsPageClient({
   today,
+  growth,
   daily,
   weekly,
   monthly,
@@ -127,6 +131,8 @@ export function ReturnsPageClient({
       </div>
 
       <ReturnsOverview today={today} chart={chartData} />
+
+      <GrowthReport years={growth} />
 
       <section className="space-y-4">
         <div className="flex items-center justify-between gap-4">

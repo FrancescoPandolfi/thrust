@@ -1,5 +1,6 @@
 import { and, eq, or } from "drizzle-orm";
 import YahooFinance from "yahoo-finance2";
+import { getRomeDate } from "./dates";
 import { getDb } from "./db";
 import { logProductionError } from "./errors";
 import {
@@ -89,6 +90,7 @@ async function getCachedQuotes(
 
   const map = new Map<string, Quote>();
   const now = Date.now();
+  const today = getRomeDate();
   for (const row of rows) {
     const instrument = instrumentFromCacheRow(row.isin, row.quoteSymbol, ctx);
     const fetchedAt = row.fetchedAt;
@@ -98,6 +100,11 @@ async function getCachedQuotes(
       price: toNumber(row.price),
       currency: row.currency,
       priceEur: 0,
+      // A previous close cached on an earlier day is no longer "yesterday's close".
+      previousClose:
+        row.previousClose != null && getRomeDate(fetchedAt) === today
+          ? toNumber(row.previousClose)
+          : undefined,
       fetchedAt,
       stale: age >= CACHE_TTL_MS,
     });
@@ -157,6 +164,8 @@ async function persistQuotes(results: Map<string, Quote>): Promise<void> {
           isin: cacheIsin(quote),
           quoteSymbol: cacheQuoteSymbol(quote),
           price: String(quote.price),
+          previousClose:
+            quote.previousClose != null ? String(quote.previousClose) : null,
           currency: quote.currency,
           fetchedAt: quote.fetchedAt,
         })
@@ -164,6 +173,8 @@ async function persistQuotes(results: Map<string, Quote>): Promise<void> {
           target: [priceCache.isin, priceCache.quoteSymbol],
           set: {
             price: String(quote.price),
+            previousClose:
+              quote.previousClose != null ? String(quote.previousClose) : null,
             currency: quote.currency,
             fetchedAt: quote.fetchedAt,
           },
@@ -275,6 +286,7 @@ type YahooQuote = {
   symbol?: string;
   regularMarketPrice?: number;
   regularMarketPreviousClose?: number;
+  regularMarketTime?: Date;
   currency?: string;
 };
 
@@ -292,6 +304,12 @@ function parseYahooQuote(quote: YahooQuote): YahooPriceQuote | null {
   let previousClose: number | null = null;
   if (rawPrev != null && rawPrev > 0) {
     previousClose = normalizeYahooPrice(rawPrev, quote.currency ?? "EUR").price;
+  }
+  // No trade yet today (pre-open, weekend, holiday): the last price is itself the
+  // previous close, otherwise the prior session's move would count as today's.
+  const lastTrade = quote.regularMarketTime;
+  if (lastTrade && getRomeDate(lastTrade) !== getRomeDate()) {
+    previousClose = normalized.price;
   }
   return {
     price: normalized.price,

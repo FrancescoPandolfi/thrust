@@ -116,6 +116,8 @@ export const priceCache = pgTable(
     /** Yahoo symbol for ETFs; empty for crypto/FX cache rows. */
     quoteSymbol: text("quote_symbol").notNull().default(""),
     price: numeric("price", { precision: 18, scale: 8 }).notNull(),
+    /** Close before the session of `price`, same currency; null when unknown. */
+    previousClose: numeric("previous_close", { precision: 18, scale: 8 }),
     currency: text("currency").notNull(),
     fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull().defaultNow(),
   },
