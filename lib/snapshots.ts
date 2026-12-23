@@ -7,6 +7,7 @@ import { getQuoteMap, hasMissingQuotes } from "./prices";
 import { positionToInstrument } from "./instruments";
 import { dailySnapshots, portfolios, positions } from "./schema";
 import { listAllPortfolios } from "./portfolios";
+import { captureUserAssetSnapshots } from "./net-worth-growth";
 
 export { getRomeDate };
 
@@ -120,6 +121,9 @@ export async function captureAllSnapshots(options?: {
       snapshots: [],
     };
   }
+
+  // First: it needs no market data, so a quote failure cannot lose the day.
+  await captureUserAssetSnapshots();
 
   const all = await listAllPortfolios();
   const snapshots: SnapshotCapture[] = [];

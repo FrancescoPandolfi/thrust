@@ -163,6 +163,29 @@ export const dailySnapshots = pgTable(
   (table) => [primaryKey({ columns: [table.portfolioId, table.date] })],
 );
 
+/** One row per calendar day per user: personal cash and real estate at midnight Europe/Rome. */
+export const userAssetSnapshots = pgTable(
+  "user_asset_snapshots",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    date: date("date").notNull(),
+    cashValueEur: numeric("cash_value_eur", {
+      precision: 18,
+      scale: 2,
+    }).notNull(),
+    realEstateValueEur: numeric("real_estate_value_eur", {
+      precision: 18,
+      scale: 2,
+    }).notNull(),
+    capturedAt: timestamp("captured_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.date] })],
+);
+
 export type Position = typeof positions.$inferSelect;
 export type Exchange = typeof exchanges.$inferSelect;
 export type QuoteSource = typeof quoteSources.$inferSelect;

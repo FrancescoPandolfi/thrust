@@ -1,19 +1,26 @@
 import { CashSection } from "@/components/CashSection";
+import { NetWorthGrowthReport } from "@/components/NetWorthGrowthReport";
 import { NetWorthOverview } from "@/components/NetWorthOverview";
 import { RealEstateSection } from "@/components/RealEstateSection";
 import { getCurrentUserRole } from "@/lib/auth";
+import { getNetWorthGrowth } from "@/lib/net-worth-growth";
 import { loadPortfolioData } from "@/lib/portfolio";
 import { loadCurrentUserAssets } from "@/lib/user-assets";
 
 export const dynamic = "force-dynamic";
 
 export default async function NetWorthPage() {
-  const [role, { cash, realEstate }, { totals }] = await Promise.all([
+  const [role, { cash, realEstate }, { totals, portfolioIds }] = await Promise.all([
     getCurrentUserRole(),
     loadCurrentUserAssets(),
     loadPortfolioData(),
   ]);
   const readOnly = role === "viewer";
+  const growth = await getNetWorthGrowth(portfolioIds, {
+    positionsEur: totals.positionsValueEur,
+    cashEur: totals.cashValueEur,
+    realEstateEur: totals.realEstateValueEur,
+  });
 
   return (
     <div className="space-y-6">
@@ -32,6 +39,7 @@ export default async function NetWorthPage() {
         totalPlEur={totals.totalPlEur}
         totalPlPct={totals.totalPlPctWithCash}
       />
+      <NetWorthGrowthReport years={growth} />
       <CashSection
         balances={cash}
         cashValueEur={totals.cashValueEur}

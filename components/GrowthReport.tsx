@@ -6,11 +6,11 @@ type Props = {
   years: GrowthYear[];
 };
 
-function signed(value: number, format: (value: number) => string): string {
+export function signed(value: number, format: (value: number) => string): string {
   return `${value >= 0 ? "+" : ""}${format(value)}`;
 }
 
-function gainClass(value: number): string {
+export function gainClass(value: number): string {
   return value >= 0 ? "text-emerald-400" : "text-rose-400";
 }
 
