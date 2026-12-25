@@ -8,35 +8,35 @@ import {
   useNavigationProgress,
 } from "@/components/NavigationProgress";
 import { PortfolioSwitcher } from "@/components/PortfolioSwitcher";
+import { RefreshPricesButton } from "@/components/RefreshPricesButton";
 import type { PortfolioSummary, PortfolioViewContext } from "@/lib/portfolios";
 import type { UserRole } from "@/lib/schema";
 
 const NAV = [
   { href: "/", label: "Portfolio" },
-  { href: "/returns", label: "Returns" },
   { href: "/net-worth", label: "Net Worth" },
-  { href: "/flows", label: "Flows" },
   { href: "/settings", label: "Settings" },
 ];
-
-const ADMIN_NAV = [{ href: "/settings/users", label: "Users" }];
 
 type AppShellNavProps = {
   role: UserRole;
   readOnly: boolean;
   portfolios: PortfolioSummary[];
   portfolioContext: PortfolioViewContext | null;
+  canRefreshPrices?: boolean;
+  lastPriceUpdate?: string | null;
 };
 
 function AppShellNav({
-  role,
   readOnly,
   portfolios,
   portfolioContext,
+  canRefreshPrices = false,
+  lastPriceUpdate = null,
 }: AppShellNavProps) {
   const pathname = usePathname();
   const { start } = useNavigationProgress();
-  const navItems = role === "admin" ? [...NAV, ...ADMIN_NAV] : NAV;
+  const navItems = NAV;
 
   return (
     <>
@@ -77,11 +77,14 @@ function AppShellNav({
           </nav>
         </div>
         <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+          {canRefreshPrices && (
+            <RefreshPricesButton lastPriceUpdate={lastPriceUpdate} />
+          )}
           <PortfolioSwitcher
             portfolios={portfolios}
             context={portfolioContext}
           />
-          {readOnly && (
+          {readOnly && portfolioContext?.viewMode !== "aggregate" && (
             <span className="hidden rounded-md border border-zinc-700 bg-zinc-800/60 px-2.5 py-1 text-xs font-medium text-zinc-400 sm:inline">
               Read-only
             </span>
@@ -128,12 +131,16 @@ export function AppShell({
   readOnly,
   portfolios,
   portfolioContext,
+  canRefreshPrices = false,
+  lastPriceUpdate = null,
 }: {
   children: React.ReactNode;
   role: UserRole;
   readOnly: boolean;
   portfolios: PortfolioSummary[];
   portfolioContext: PortfolioViewContext | null;
+  canRefreshPrices?: boolean;
+  lastPriceUpdate?: string | null;
 }) {
   return (
     <NavigationProgressProvider>
@@ -144,6 +151,8 @@ export function AppShell({
             readOnly={readOnly}
             portfolios={portfolios}
             portfolioContext={portfolioContext}
+            canRefreshPrices={canRefreshPrices}
+            lastPriceUpdate={lastPriceUpdate}
           />
         </header>
         <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6">

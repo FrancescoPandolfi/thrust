@@ -2,6 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { RefreshIcon } from "@/components/icons/ActionIcons";
+import { formatDateTime } from "@/lib/format";
 import {
   AUTO_REFRESH_BACKOFF_MS,
   AUTO_REFRESH_INTERVAL_MS,
@@ -38,7 +40,10 @@ export function RefreshPricesButton({ lastPriceUpdate = null }: Props) {
   }, [lastPriceUpdate]);
 
   const runAutoRefresh = useEffectEvent(async () => {
-    if (typeof document !== "undefined" && document.visibilityState !== "visible") {
+    if (
+      typeof document !== "undefined" &&
+      document.visibilityState !== "visible"
+    ) {
       return;
     }
     if (inFlightRef.current || loading) return;
@@ -65,13 +70,13 @@ export function RefreshPricesButton({ lastPriceUpdate = null }: Props) {
 
       if (response.status === 429 || data.rateLimited) {
         backoffUntilRef.current = Date.now() + AUTO_REFRESH_BACKOFF_MS;
-        setAutoStatus("Auto-refresh paused (provider limit). Retrying later.");
+        setAutoStatus("Auto-refresh paused (provider limit).");
         return;
       }
 
       if (!response.ok) {
         backoffUntilRef.current = Date.now() + AUTO_REFRESH_BACKOFF_MS;
-        setAutoStatus(data.error ?? "Auto-refresh failed. Retrying later.");
+        setAutoStatus(data.error ?? "Auto-refresh failed.");
         return;
       }
 
@@ -81,11 +86,11 @@ export function RefreshPricesButton({ lastPriceUpdate = null }: Props) {
       }
 
       lastSuccessAtRef.current = Date.now();
-      setAutoStatus("Prices updated automatically.");
+      setAutoStatus("Prices updated.");
       router.refresh();
     } catch {
       backoffUntilRef.current = Date.now() + AUTO_REFRESH_BACKOFF_MS;
-      setAutoStatus("Auto-refresh failed. Retrying later.");
+      setAutoStatus("Auto-refresh failed.");
     } finally {
       inFlightRef.current = false;
     }
@@ -112,7 +117,13 @@ export function RefreshPricesButton({ lastPriceUpdate = null }: Props) {
       window.clearTimeout(startupId);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [runAutoRefresh]);
+  }, []);
+
+  useEffect(() => {
+    if (!message) return;
+    const id = window.setTimeout(() => setMessage(null), 4_000);
+    return () => window.clearTimeout(id);
+  }, [message]);
 
   useEffect(() => {
     if (!autoStatus || !autoStatus.includes("updated")) return;
@@ -135,7 +146,7 @@ export function RefreshPricesButton({ lastPriceUpdate = null }: Props) {
         if (data.rateLimited) {
           backoffUntilRef.current = Date.now() + AUTO_REFRESH_BACKOFF_MS;
         }
-        setMessage(data.error ?? "Refresh failed. Try again in a few minutes.");
+        setMessage(data.error ?? "Refresh failed. Try again shortly.");
         return;
       }
 
@@ -144,40 +155,49 @@ export function RefreshPricesButton({ lastPriceUpdate = null }: Props) {
       router.refresh();
       setMessage("Prices updated.");
     } catch {
-      setMessage("Refresh failed. Try again in a few minutes.");
+      setMessage("Refresh failed. Try again shortly.");
     } finally {
       setLoading(false);
     }
   }
 
   const statusMessage = message ?? autoStatus;
+  const autoMinutes = Math.round(AUTO_REFRESH_INTERVAL_MS / 60_000);
+  const lastUpdatedLabel = lastPriceUpdate
+    ? ` · Updated ${formatDateTime(lastPriceUpdate)}`
+    : "";
 
   return (
-    <div className="fixed bottom-6 right-6 z-40 flex flex-col items-end gap-2">
-      {statusMessage && (
-        <p
-          className={`max-w-[min(16rem,calc(100vw-3rem))] rounded-lg border border-zinc-800 bg-zinc-900/95 px-3 py-2 text-xs shadow-lg backdrop-blur ${
-            statusMessage.includes("updated")
-              ? "text-emerald-400"
-              : "text-amber-400"
-          }`}
-          role="status"
-        >
-          {statusMessage}
-        </p>
-      )}
+    <div className="relative">
       <button
         type="button"
         onClick={refresh}
         disabled={loading}
-        className="btn-primary rounded-lg px-4 py-2.5 text-sm shadow-[0_4px_24px_-4px_rgb(0_0_0/0.5),0_0_20px_-4px_rgb(223_255_0/0.35)]"
+        aria-label="Refresh prices"
+        title={
+          loading
+            ? "Refreshing prices…"
+            : `Refresh prices${lastUpdatedLabel} · Auto every ${autoMinutes} min`
+        }
+        className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border border-zinc-700 bg-zinc-800/60 text-zinc-300 transition-colors hover:bg-zinc-800 hover:text-accent disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
       >
-        {loading ? "Refreshing…" : "Refresh prices"}
+        <RefreshIcon
+          className={`h-4 w-4 ${loading ? "animate-spin text-accent" : ""}`}
+        />
       </button>
-      <p className="max-w-[12rem] text-right text-[10px] text-zinc-600">
-        Auto every {Math.round(AUTO_REFRESH_INTERVAL_MS / 60_000)} min when tab
-        is open
-      </p>
+
+      {statusMessage && (
+        <p
+          role="status"
+          className={`absolute right-0 top-full z-50 mt-2 whitespace-nowrap rounded-lg border border-zinc-800 bg-zinc-900/95 px-3 py-1.5 text-xs shadow-xl backdrop-blur ${
+            statusMessage.includes("updated")
+              ? "text-emerald-400"
+              : "text-amber-400"
+          }`}
+        >
+          {statusMessage}
+        </p>
+      )}
     </div>
   );
 }

@@ -7,6 +7,7 @@ import type { GrowthRow, GrowthYear } from "@/lib/returns";
 
 type Props = {
   years: GrowthYear[];
+  embedded?: boolean;
 };
 
 const ZERO_THRESHOLD = 0.005;
@@ -46,7 +47,7 @@ function GrowthCells({ row }: { row: GrowthRow }) {
   );
 }
 
-export function GrowthReport({ years }: Props) {
+export function GrowthReport({ years, embedded = false }: Props) {
   const [expandedYears, setExpandedYears] = useState<Set<string>>(
     () => new Set(years.length > 0 ? [years[0].period] : []),
   );
@@ -78,7 +79,13 @@ export function GrowthReport({ years }: Props) {
   };
 
   return (
-    <section className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900">
+    <section
+      className={
+        embedded
+          ? ""
+          : "overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900"
+      }
+    >
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-zinc-800 px-4 py-3">
         <div>
           <h2 className="text-sm font-medium text-zinc-200">

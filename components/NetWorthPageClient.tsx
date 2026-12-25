@@ -2,10 +2,10 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { CashSection } from "@/components/CashSection";
-import { NetWorthHistoryChart } from "@/components/charts/NetWorthHistoryChart";
-import { NetWorthGrowthReport } from "@/components/NetWorthGrowthReport";
+import { EarningsSection } from "@/components/EarningsSection";
 import { NetWorthOverview } from "@/components/NetWorthOverview";
 import { RealEstateSection } from "@/components/RealEstateSection";
+import { NetWorthHistoryChart } from "@/components/charts/NetWorthHistoryChart";
 import { formatIsoDate, parseIsoDate, subDays } from "@/lib/dates";
 import {
   buildNetWorthGrowth,
@@ -17,6 +17,16 @@ import {
   type NetWorthPoint,
   type NetWorthSnapshotPoint,
 } from "@/lib/net-worth-calc";
+import type { DailyReturnRow, GrowthYear } from "@/lib/returns";
+import {
+  aggregateMonthlyRows,
+  aggregateWeeklyRows,
+  aggregateYearlyRows,
+  buildAnalyticsFromSteps,
+  getCurrentPeriodSummaries,
+  mergeDailyWithToday,
+  type LiveDayInput,
+} from "@/lib/returns-analytics";
 import type { CashBalance, RealEstateAsset } from "@/lib/schema";
 
 const STORAGE_KEY = "thrust:net-worth-includes";
@@ -39,6 +49,9 @@ type Props = {
   realEstate: RealEstateAsset[];
   points: NetWorthSnapshotPoint[];
   todayDate: string;
+  today: LiveDayInput;
+  daily: DailyReturnRow[];
+  investmentGrowth: GrowthYear[];
   readOnly: boolean;
 };
 
@@ -67,6 +80,9 @@ export function NetWorthPageClient({
   realEstate,
   points,
   todayDate,
+  today,
+  daily,
+  investmentGrowth,
   readOnly,
 }: Props) {
   const [includes, setIncludes] = useState<NetWorthIncludes>(
@@ -98,19 +114,22 @@ export function NetWorthPageClient({
 
   const netWorthEur = totalNetWorthEur(live, includes);
 
+  const cutoffDate = useMemo(() => {
+    const activeRange = RANGES.find((item) => item.id === range);
+    if (!activeRange?.days) return null;
+    return formatIsoDate(subDays(parseIsoDate(todayDate), activeRange.days));
+  }, [range, todayDate]);
+
   const activePoints = useMemo(
     () => filterPointsForIncludes(points, includes),
     [points, includes],
   );
 
-  const earliestPortfolioDate = points[0]?.date ?? null;
-
-  const growth = useMemo(
+  const netWorthGrowth = useMemo(
     () => buildNetWorthGrowth(activePoints, live, includes),
     [activePoints, live, includes],
   );
-
-  const currentMonthGrowth = growth[0]?.months[0] ?? null;
+  const currentMonthGrowth = netWorthGrowth[0]?.months[0] ?? null;
 
   const chartPoints = useMemo(() => {
     if (activePoints.length === 0) return [];
@@ -125,21 +144,53 @@ export function NetWorthPageClient({
       a.date.localeCompare(b.date),
     );
 
-    const activeRange = RANGES.find((item) => item.id === range);
-    if (!activeRange?.days) return merged;
+    if (!cutoffDate) return merged;
+    return merged.filter((point) => point.date >= cutoffDate);
+  }, [activePoints, todayDate, live, cutoffDate]);
 
-    const cutoff = formatIsoDate(
-      subDays(parseIsoDate(todayDate), activeRange.days),
-    );
-    return merged.filter((point) => point.date >= cutoff);
-  }, [activePoints, todayDate, live, range]);
+  const allDailySteps = useMemo(
+    () => mergeDailyWithToday(daily, today),
+    [daily, today],
+  );
+
+  const rangedSteps = useMemo(() => {
+    if (!cutoffDate) return allDailySteps;
+    return allDailySteps.filter((row) => row.date >= cutoffDate);
+  }, [allDailySteps, cutoffDate]);
+
+  const rangedDailyDesc = useMemo(
+    () => [...rangedSteps].sort((a, b) => b.date.localeCompare(a.date)),
+    [rangedSteps],
+  );
+
+  const weekly = useMemo(() => aggregateWeeklyRows(rangedSteps), [rangedSteps]);
+  const monthly = useMemo(
+    () => aggregateMonthlyRows(rangedSteps),
+    [rangedSteps],
+  );
+  const yearly = useMemo(
+    () => aggregateYearlyRows(allDailySteps),
+    [allDailySteps],
+  );
+
+  const summaries = useMemo(
+    () => getCurrentPeriodSummaries(allDailySteps, today),
+    [allDailySteps, today],
+  );
+
+  const analytics = useMemo(
+    () => buildAnalyticsFromSteps(rangedSteps),
+    [rangedSteps],
+  );
+
+  const hasAnyHistory = activePoints.length > 0 || allDailySteps.length > 0;
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-2xl font-semibold text-zinc-100">Net Worth</h1>
 
-        {activePoints.length > 0 && (
+        {hasAnyHistory && (
           <div className="flex flex-wrap items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-900 p-1">
             {RANGES.map((item) => (
               <button
@@ -171,7 +222,21 @@ export function NetWorthPageClient({
 
       <NetWorthHistoryChart
         points={chartPoints}
+        returnSeries={analytics.series}
+        totalMarketEur={analytics.totalMarketEur}
         includes={includes}
+        rangeLabel={range}
+      />
+
+      <EarningsSection
+        summaries={summaries}
+        todayInProgress={today.inProgress}
+        analytics={analytics}
+        daily={rangedDailyDesc}
+        weekly={weekly}
+        monthly={monthly}
+        yearly={yearly}
+        growth={investmentGrowth}
         rangeLabel={range}
       />
 
@@ -191,12 +256,6 @@ export function NetWorthPageClient({
           readOnly={readOnly}
         />
       </div>
-
-      <NetWorthGrowthReport
-        years={growth}
-        includes={includes}
-        earliestPortfolioDate={earliestPortfolioDate}
-      />
     </div>
   );
 }

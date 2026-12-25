@@ -1,5 +1,35 @@
+import {
+  formatIsoDate,
+  parseIsoDate,
+  startOfMonth,
+  startOfWeek,
+} from "@/lib/dates";
 import { formatDate } from "@/lib/format";
-import type { DailyReturnRow } from "@/lib/returns";
+import type {
+  DailyReturnRow,
+  MonthlyReturnRow,
+  WeeklyReturnRow,
+} from "@/lib/returns";
+
+export type YearlyReturnRow = {
+  year: string;
+  startValueEur: number;
+  endValueEur: number;
+  returnEur: number;
+  returnPct: number;
+};
+
+export type PeriodMetric = {
+  returnEur: number | null;
+  returnPct: number | null;
+};
+
+export type CurrentPeriodSummaries = {
+  today: PeriodMetric;
+  week: PeriodMetric;
+  month: PeriodMetric;
+  year: PeriodMetric;
+};
 
 export type PerformancePoint = {
   date: string;
@@ -30,7 +60,7 @@ export type PeriodAnalytics = {
   annualizedVolatility: number | null;
 };
 
-type LiveDayInput = {
+export type LiveDayInput = {
   date: string;
   startValueEur: number | null;
   endValueEur: number | null;
@@ -41,10 +71,10 @@ type LiveDayInput = {
 
 const FLAT_EUR_THRESHOLD = 0.005;
 
-export function buildPeriodAnalytics(
+export function mergeDailyWithToday(
   daily: DailyReturnRow[],
   today: LiveDayInput,
-): PeriodAnalytics {
+): DailyReturnRow[] {
   const steps = [...daily].sort((a, b) => a.date.localeCompare(b.date));
 
   if (
@@ -64,6 +94,104 @@ export function buildPeriodAnalytics(
     });
   }
 
+  return steps;
+}
+
+function aggregateSteps(rows: DailyReturnRow[]) {
+  const sorted = [...rows].sort((a, b) => a.date.localeCompare(b.date));
+  const first = sorted[0];
+  const last = sorted[sorted.length - 1];
+  const returnEur = sorted.reduce((sum, row) => sum + row.returnEur, 0);
+  const returnPct =
+    sorted.reduce((acc, row) => acc * (1 + row.returnPct), 1) - 1;
+  return {
+    startValueEur: first.startValueEur,
+    endValueEur: last.endValueEur,
+    returnEur,
+    returnPct,
+  };
+}
+
+export function aggregateWeeklyRows(steps: DailyReturnRow[]): WeeklyReturnRow[] {
+  const byWeek = new Map<string, DailyReturnRow[]>();
+  for (const row of steps) {
+    const weekStart = formatIsoDate(startOfWeek(parseIsoDate(row.date), 1));
+    const bucket = byWeek.get(weekStart) ?? [];
+    bucket.push(row);
+    byWeek.set(weekStart, bucket);
+  }
+  return [...byWeek.entries()]
+    .sort(([a], [b]) => b.localeCompare(a))
+    .map(([week, rows]) => ({ week, ...aggregateSteps(rows) }));
+}
+
+export function aggregateMonthlyRows(
+  steps: DailyReturnRow[],
+): MonthlyReturnRow[] {
+  const byMonth = new Map<string, DailyReturnRow[]>();
+  for (const row of steps) {
+    const monthStart = formatIsoDate(startOfMonth(parseIsoDate(row.date)));
+    const bucket = byMonth.get(monthStart) ?? [];
+    bucket.push(row);
+    byMonth.set(monthStart, bucket);
+  }
+  return [...byMonth.entries()]
+    .sort(([a], [b]) => b.localeCompare(a))
+    .map(([month, rows]) => ({ month, ...aggregateSteps(rows) }));
+}
+
+export function aggregateYearlyRows(steps: DailyReturnRow[]): YearlyReturnRow[] {
+  const byYear = new Map<string, DailyReturnRow[]>();
+  for (const row of steps) {
+    const year = row.date.slice(0, 4);
+    const bucket = byYear.get(year) ?? [];
+    bucket.push(row);
+    byYear.set(year, bucket);
+  }
+  return [...byYear.entries()]
+    .sort(([a], [b]) => b.localeCompare(a))
+    .map(([year, rows]) => ({ year, ...aggregateSteps(rows) }));
+}
+
+function summarizeSlice(rows: DailyReturnRow[]): PeriodMetric {
+  if (rows.length === 0) return { returnEur: null, returnPct: null };
+  const { returnEur, returnPct } = aggregateSteps(rows);
+  return { returnEur, returnPct };
+}
+
+export function getCurrentPeriodSummaries(
+  allSteps: DailyReturnRow[],
+  today: LiveDayInput,
+): CurrentPeriodSummaries {
+  const weekStart = formatIsoDate(startOfWeek(parseIsoDate(today.date), 1));
+  const monthPrefix = today.date.slice(0, 7);
+  const yearPrefix = today.date.slice(0, 4);
+
+  const weekSteps = allSteps.filter((row) => row.date >= weekStart);
+  const monthSteps = allSteps.filter((row) =>
+    row.date.startsWith(monthPrefix),
+  );
+  const yearSteps = allSteps.filter((row) => row.date.startsWith(yearPrefix));
+
+  return {
+    today: { returnEur: today.returnEur, returnPct: today.returnPct },
+    week: summarizeSlice(weekSteps),
+    month: summarizeSlice(monthSteps),
+    year: summarizeSlice(yearSteps),
+  };
+}
+
+export function buildPeriodAnalytics(
+  daily: DailyReturnRow[],
+  today: LiveDayInput,
+): PeriodAnalytics {
+  const steps = mergeDailyWithToday(daily, today);
+  return buildAnalyticsFromSteps(steps);
+}
+
+export function buildAnalyticsFromSteps(
+  steps: DailyReturnRow[],
+): PeriodAnalytics {
   if (steps.length === 0) {
     return {
       series: [],

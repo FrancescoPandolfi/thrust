@@ -5,6 +5,7 @@ import {
   Area,
   AreaChart,
   CartesianGrid,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -14,6 +15,8 @@ import {
   CHART_ACCENT,
   CHART_AXIS,
   CHART_GRID,
+  CHART_NEGATIVE,
+  CHART_POSITIVE,
   NET_WORTH_COLORS,
   chartTooltipContentStyle,
   chartTooltipCursor,
@@ -24,6 +27,7 @@ import {
   formatEur,
   formatEurAxis,
   formatPct,
+  formatPctAdaptive,
   formatPercentPoints,
 } from "@/lib/format";
 import {
@@ -31,8 +35,9 @@ import {
   type NetWorthIncludes,
   type NetWorthPoint,
 } from "@/lib/net-worth-calc";
+import type { PerformancePoint } from "@/lib/returns-analytics";
 
-type ChartMode = "total" | "stacked";
+type ChartMode = "total" | "stacked" | "return";
 type YScaleMode = "full" | "fit" | "zoom";
 
 type ChartRow = {
@@ -46,13 +51,16 @@ type ChartRow = {
 
 type Props = {
   points: NetWorthPoint[];
+  returnSeries: PerformancePoint[];
+  totalMarketEur: number | null;
   includes: NetWorthIncludes;
   rangeLabel: string;
 };
 
 const CHART_MODES: { id: ChartMode; label: string }[] = [
-  { id: "total", label: "Total" },
+  { id: "total", label: "Net worth" },
   { id: "stacked", label: "Stacked" },
+  { id: "return", label: "Return %" },
 ];
 
 const Y_SCALE_MODES = [
@@ -118,13 +126,7 @@ function NetWorthTooltip({
       color: NET_WORTH_COLORS.portfolio,
     },
     ...(includes.cash
-      ? [
-          {
-            label: "Cash",
-            value: row.cashEur,
-            color: NET_WORTH_COLORS.cash,
-          },
-        ]
+      ? [{ label: "Cash", value: row.cashEur, color: NET_WORTH_COLORS.cash }]
       : []),
     ...(includes.realEstate
       ? [
@@ -138,7 +140,7 @@ function NetWorthTooltip({
   ];
 
   return (
-    <div className="min-w-[200px] rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2.5 text-xs shadow-lg">
+    <div className="min-w-[195px] rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-xs shadow-lg">
       <p className="text-zinc-400">{row.label}</p>
       <p className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-zinc-100">
         {formatEur(total)}
@@ -174,23 +176,75 @@ function NetWorthTooltip({
   );
 }
 
-export function NetWorthHistoryChart({ points, includes, rangeLabel }: Props) {
+function ReturnTooltip({
+  active,
+  payload,
+}: {
+  active?: boolean;
+  payload?: { payload: PerformancePoint }[];
+}) {
+  if (!active || !payload?.length) return null;
+  const row = payload[0].payload;
+  const cumPos = row.cumulativePct >= 0;
+  const dayPos = row.dayReturnEur >= 0;
+
+  return (
+    <div className="min-w-[190px] rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-xs shadow-lg">
+      <p className="text-zinc-400">{row.label}</p>
+      <p
+        className={`mt-0.5 font-mono text-sm font-semibold tabular-nums ${
+          cumPos ? "text-emerald-400" : "text-rose-400"
+        }`}
+      >
+        {cumPos ? "+" : ""}
+        {formatPct(row.cumulativePct)}
+      </p>
+      <div className="mt-1.5 flex items-center justify-between gap-4 border-t border-zinc-800 pt-1.5">
+        <span className="text-zinc-400">Day</span>
+        <span
+          className={`font-mono tabular-nums ${
+            dayPos ? "text-emerald-400" : "text-rose-400"
+          }`}
+        >
+          {dayPos ? "+" : ""}
+          {formatEur(row.dayReturnEur)} ({dayPos ? "+" : ""}
+          {formatPctAdaptive(row.dayReturnPct)})
+        </span>
+      </div>
+    </div>
+  );
+}
+
+export function NetWorthHistoryChart({
+  points,
+  returnSeries,
+  totalMarketEur,
+  includes,
+  rangeLabel,
+}: Props) {
   const [mode, setMode] = useState<ChartMode>("total");
   const [scaleMode, setScaleMode] = useState<YScaleMode>("fit");
 
-  if (points.length === 0) {
+  const hasNetWorth = points.length > 0;
+  const hasReturns = returnSeries.length > 0;
+
+  if (!hasNetWorth && !hasReturns) {
     return (
       <section className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
-        <h2 className="text-sm font-medium text-zinc-100">
-          Net worth over time
-        </h2>
+        <h2 className="text-sm font-medium text-zinc-100">Growth over time</h2>
         <p className="mt-4 py-8 text-center text-sm text-zinc-400">
-          No net worth history yet. Snapshots are captured daily at midnight
-          (Europe/Rome).
+          No history yet. Snapshots are captured daily at midnight (Europe/Rome).
         </p>
       </section>
     );
   }
+
+  const effectiveMode: ChartMode =
+    mode === "return" && !hasReturns
+      ? "total"
+      : mode !== "return" && !hasNetWorth
+        ? "return"
+        : mode;
 
   const data: ChartRow[] = points.map((point) => {
     const masked = maskNetWorthParts(point, includes);
@@ -206,62 +260,95 @@ export function NetWorthHistoryChart({ points, includes, rangeLabel }: Props) {
 
   const first = data[0];
   const last = data[data.length - 1];
-  const deltaEur = last.totalEur - first.totalEur;
-  const deltaPct = first.totalEur > 0 ? deltaEur / first.totalEur : null;
-  const deltaPositive = deltaEur >= 0;
-  const deltaSign = deltaPositive ? "+" : "";
+  const nwDeltaEur = first && last ? last.totalEur - first.totalEur : 0;
+  const nwDeltaPct =
+    first && first.totalEur > 0 ? nwDeltaEur / first.totalEur : null;
+  const nwPositive = nwDeltaEur >= 0;
 
-  const values = data.map((row) => row.totalEur);
+  const latestReturnPct = hasReturns
+    ? returnSeries[returnSeries.length - 1].cumulativePct
+    : 0;
+  const returnStroke = latestReturnPct >= 0 ? CHART_POSITIVE : CHART_NEGATIVE;
+
   const yDomain =
-    mode === "stacked"
-      ? valueDomain(values, "full")
-      : valueDomain(values, scaleMode);
+    hasNetWorth && effectiveMode !== "return"
+      ? valueDomain(
+          data.map((row) => row.totalEur),
+          effectiveMode === "stacked" ? "full" : scaleMode,
+        )
+      : ([0, 100] as [number, number]);
 
   return (
     <section className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-sm font-medium text-zinc-100">
-            Net worth over time
+            Growth over time
           </h2>
-          {data.length > 1 && (
+          {effectiveMode === "return" && hasReturns ? (
             <p className="mt-0.5 text-xs text-zinc-400">
               <span
                 className={`font-mono tabular-nums ${
-                  deltaPositive ? "text-emerald-400" : "text-rose-400"
+                  latestReturnPct >= 0 ? "text-emerald-400" : "text-rose-400"
                 }`}
               >
-                {deltaSign}
-                {formatEur(deltaEur)}
-                {deltaPct != null
-                  ? ` (${deltaSign}${formatPct(deltaPct)})`
-                  : ""}
-              </span>{" "}
-              since {first.label} ({rangeLabel})
+                {latestReturnPct >= 0 ? "+" : ""}
+                {formatPct(latestReturnPct)}
+              </span>
+              {totalMarketEur != null && (
+                <span className="ml-1.5 font-mono tabular-nums text-zinc-300">
+                  ({totalMarketEur >= 0 ? "+" : ""}
+                  {formatEur(totalMarketEur)})
+                </span>
+              )}{" "}
+              · investments TWR ({rangeLabel})
             </p>
+          ) : (
+            data.length > 1 && (
+              <p className="mt-0.5 text-xs text-zinc-400">
+                <span
+                  className={`font-mono tabular-nums ${
+                    nwPositive ? "text-emerald-400" : "text-rose-400"
+                  }`}
+                >
+                  {nwPositive ? "+" : ""}
+                  {formatEur(nwDeltaEur)}
+                  {nwDeltaPct != null
+                    ? ` (${nwPositive ? "+" : ""}${formatPct(nwDeltaPct)})`
+                    : ""}
+                </span>{" "}
+                since {first.label} ({rangeLabel})
+              </p>
+            )
           )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex shrink-0 gap-0.5 rounded-md border border-zinc-800 bg-zinc-950 p-1">
-            {CHART_MODES.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                aria-pressed={mode === item.id}
-                onClick={() => setMode(item.id)}
-                className={`cursor-pointer rounded px-2 py-0.5 text-xs font-medium transition-colors ${
-                  mode === item.id
-                    ? "bg-zinc-800 text-accent"
-                    : "text-zinc-500 hover:bg-zinc-800/50 hover:text-zinc-300"
-                }`}
-              >
-                {item.label}
-              </button>
-            ))}
+            {CHART_MODES.map((item) => {
+              const disabled =
+                (item.id === "return" && !hasReturns) ||
+                (item.id !== "return" && !hasNetWorth);
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  disabled={disabled}
+                  aria-pressed={effectiveMode === item.id}
+                  onClick={() => setMode(item.id)}
+                  className={`cursor-pointer rounded px-2 py-0.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+                    effectiveMode === item.id
+                      ? "bg-zinc-800 text-accent"
+                      : "text-zinc-500 hover:bg-zinc-800/50 hover:text-zinc-300"
+                  }`}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
           </div>
 
-          {mode === "total" && (
+          {effectiveMode === "total" && (
             <div className="flex shrink-0 gap-0.5 rounded-md border border-zinc-800 bg-zinc-950 p-1">
               {Y_SCALE_MODES.map((scale) => (
                 <button
@@ -286,164 +373,212 @@ export function NetWorthHistoryChart({ points, includes, rangeLabel }: Props) {
 
       <div className="mt-4 h-72">
         <ResponsiveContainer width="100%" height="100%">
-          <AreaChart
-            data={data}
-            margin={{ top: 8, right: 12, left: 4, bottom: 4 }}
-          >
-            <defs>
-              <linearGradient id="nwTotalFill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor={CHART_ACCENT} stopOpacity={0.35} />
-                <stop offset="95%" stopColor={CHART_ACCENT} stopOpacity={0} />
-              </linearGradient>
-              <linearGradient id="nwPortfolioFill" x1="0" y1="0" x2="0" y2="1">
-                <stop
-                  offset="5%"
-                  stopColor={NET_WORTH_COLORS.portfolio}
-                  stopOpacity={0.45}
-                />
-                <stop
-                  offset="95%"
-                  stopColor={NET_WORTH_COLORS.portfolio}
-                  stopOpacity={0.08}
-                />
-              </linearGradient>
-              <linearGradient id="nwCashFill" x1="0" y1="0" x2="0" y2="1">
-                <stop
-                  offset="5%"
-                  stopColor={NET_WORTH_COLORS.cash}
-                  stopOpacity={0.45}
-                />
-                <stop
-                  offset="95%"
-                  stopColor={NET_WORTH_COLORS.cash}
-                  stopOpacity={0.08}
-                />
-              </linearGradient>
-              <linearGradient id="nwRealEstateFill" x1="0" y1="0" x2="0" y2="1">
-                <stop
-                  offset="5%"
-                  stopColor={NET_WORTH_COLORS.realEstate}
-                  stopOpacity={0.45}
-                />
-                <stop
-                  offset="95%"
-                  stopColor={NET_WORTH_COLORS.realEstate}
-                  stopOpacity={0.08}
-                />
-              </linearGradient>
-            </defs>
-
-            <CartesianGrid
-              stroke={CHART_GRID}
-              strokeDasharray="3 3"
-              vertical={false}
-            />
-            <XAxis
-              dataKey="label"
-              tick={{ fill: CHART_AXIS, fontSize: 11 }}
-              axisLine={false}
-              tickLine={false}
-              minTickGap={24}
-            />
-            <YAxis
-              domain={yDomain}
-              tick={{ fill: CHART_AXIS, fontSize: 11 }}
-              axisLine={false}
-              tickLine={false}
-              width={76}
-              tickFormatter={formatEurAxis}
-            />
-            <Tooltip
-              content={<NetWorthTooltip includes={includes} />}
-              cursor={chartTooltipCursor}
-              wrapperStyle={chartTooltipWrapperStyle}
-              contentStyle={chartTooltipContentStyle}
-            />
-
-            {mode === "total" ? (
+          {effectiveMode === "return" ? (
+            <AreaChart
+              data={returnSeries}
+              margin={{ top: 8, right: 12, left: 4, bottom: 4 }}
+            >
+              <defs>
+                <linearGradient id="nwReturnFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop
+                    offset="5%"
+                    stopColor={returnStroke}
+                    stopOpacity={0.3}
+                  />
+                  <stop offset="95%" stopColor={returnStroke} stopOpacity={0} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid
+                stroke={CHART_GRID}
+                strokeDasharray="3 3"
+                vertical={false}
+              />
+              <XAxis
+                dataKey="label"
+                tick={{ fill: CHART_AXIS, fontSize: 11 }}
+                axisLine={false}
+                tickLine={false}
+                minTickGap={24}
+              />
+              <YAxis
+                tick={{ fill: CHART_AXIS, fontSize: 11 }}
+                axisLine={false}
+                tickLine={false}
+                width={62}
+                tickFormatter={(value: number) => formatPct(value)}
+              />
+              <ReferenceLine y={0} stroke={CHART_GRID} strokeDasharray="3 3" />
+              <Tooltip
+                content={<ReturnTooltip />}
+                cursor={chartTooltipCursor}
+                wrapperStyle={chartTooltipWrapperStyle}
+                contentStyle={chartTooltipContentStyle}
+              />
               <Area
                 type="monotone"
-                dataKey="totalEur"
-                stroke={CHART_ACCENT}
+                dataKey="cumulativePct"
+                stroke={returnStroke}
                 strokeWidth={2}
-                fill="url(#nwTotalFill)"
+                fill="url(#nwReturnFill)"
                 dot={{
-                  r: data.length === 1 ? 4 : 2,
-                  fill: CHART_ACCENT,
+                  r: returnSeries.length === 1 ? 4 : 0,
+                  fill: returnStroke,
                   strokeWidth: 0,
                 }}
                 activeDot={{
                   r: 5,
-                  fill: CHART_ACCENT,
+                  fill: returnStroke,
                   stroke: "rgb(9 9 11)",
                   strokeWidth: 2,
                 }}
               />
-            ) : (
-              <>
+            </AreaChart>
+          ) : (
+            <AreaChart
+              data={data}
+              margin={{ top: 8, right: 12, left: 4, bottom: 4 }}
+            >
+              <defs>
+                <linearGradient id="nwTotalFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop
+                    offset="5%"
+                    stopColor={CHART_ACCENT}
+                    stopOpacity={0.35}
+                  />
+                  <stop offset="95%" stopColor={CHART_ACCENT} stopOpacity={0} />
+                </linearGradient>
+                <linearGradient
+                  id="nwPortfolioFill"
+                  x1="0"
+                  y1="0"
+                  x2="0"
+                  y2="1"
+                >
+                  <stop
+                    offset="5%"
+                    stopColor={NET_WORTH_COLORS.portfolio}
+                    stopOpacity={0.45}
+                  />
+                  <stop
+                    offset="95%"
+                    stopColor={NET_WORTH_COLORS.portfolio}
+                    stopOpacity={0.08}
+                  />
+                </linearGradient>
+                <linearGradient id="nwCashFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop
+                    offset="5%"
+                    stopColor={NET_WORTH_COLORS.cash}
+                    stopOpacity={0.45}
+                  />
+                  <stop
+                    offset="95%"
+                    stopColor={NET_WORTH_COLORS.cash}
+                    stopOpacity={0.08}
+                  />
+                </linearGradient>
+                <linearGradient
+                  id="nwRealEstateFill"
+                  x1="0"
+                  y1="0"
+                  x2="0"
+                  y2="1"
+                >
+                  <stop
+                    offset="5%"
+                    stopColor={NET_WORTH_COLORS.realEstate}
+                    stopOpacity={0.45}
+                  />
+                  <stop
+                    offset="95%"
+                    stopColor={NET_WORTH_COLORS.realEstate}
+                    stopOpacity={0.08}
+                  />
+                </linearGradient>
+              </defs>
+
+              <CartesianGrid
+                stroke={CHART_GRID}
+                strokeDasharray="3 3"
+                vertical={false}
+              />
+              <XAxis
+                dataKey="label"
+                tick={{ fill: CHART_AXIS, fontSize: 11 }}
+                axisLine={false}
+                tickLine={false}
+                minTickGap={24}
+              />
+              <YAxis
+                domain={yDomain}
+                tick={{ fill: CHART_AXIS, fontSize: 11 }}
+                axisLine={false}
+                tickLine={false}
+                width={76}
+                tickFormatter={formatEurAxis}
+              />
+              <Tooltip
+                content={<NetWorthTooltip includes={includes} />}
+                cursor={chartTooltipCursor}
+                wrapperStyle={chartTooltipWrapperStyle}
+                contentStyle={chartTooltipContentStyle}
+              />
+
+              {effectiveMode === "total" ? (
                 <Area
                   type="monotone"
-                  dataKey="positionsEur"
-                  stackId="nw"
-                  stroke={NET_WORTH_COLORS.portfolio}
-                  strokeWidth={1.75}
-                  fill="url(#nwPortfolioFill)"
+                  dataKey="totalEur"
+                  stroke={CHART_ACCENT}
+                  strokeWidth={2}
+                  fill="url(#nwTotalFill)"
+                  dot={{
+                    r: data.length === 1 ? 4 : 2,
+                    fill: CHART_ACCENT,
+                    strokeWidth: 0,
+                  }}
+                  activeDot={{
+                    r: 5,
+                    fill: CHART_ACCENT,
+                    stroke: "rgb(9 9 11)",
+                    strokeWidth: 2,
+                  }}
                 />
-                {includes.cash && (
+              ) : (
+                <>
                   <Area
                     type="monotone"
-                    dataKey="cashEur"
+                    dataKey="positionsEur"
                     stackId="nw"
-                    stroke={NET_WORTH_COLORS.cash}
+                    stroke={NET_WORTH_COLORS.portfolio}
                     strokeWidth={1.75}
-                    fill="url(#nwCashFill)"
+                    fill="url(#nwPortfolioFill)"
                   />
-                )}
-                {includes.realEstate && (
-                  <Area
-                    type="monotone"
-                    dataKey="realEstateEur"
-                    stackId="nw"
-                    stroke={NET_WORTH_COLORS.realEstate}
-                    strokeWidth={1.75}
-                    fill="url(#nwRealEstateFill)"
-                  />
-                )}
-              </>
-            )}
-          </AreaChart>
+                  {includes.cash && (
+                    <Area
+                      type="monotone"
+                      dataKey="cashEur"
+                      stackId="nw"
+                      stroke={NET_WORTH_COLORS.cash}
+                      strokeWidth={1.75}
+                      fill="url(#nwCashFill)"
+                    />
+                  )}
+                  {includes.realEstate && (
+                    <Area
+                      type="monotone"
+                      dataKey="realEstateEur"
+                      stackId="nw"
+                      stroke={NET_WORTH_COLORS.realEstate}
+                      strokeWidth={1.75}
+                      fill="url(#nwRealEstateFill)"
+                    />
+                  )}
+                </>
+              )}
+            </AreaChart>
+          )}
         </ResponsiveContainer>
       </div>
-
-      {mode === "stacked" && (
-        <div className="mt-3 flex flex-wrap items-center gap-4 border-t border-zinc-800 pt-2.5 text-xs text-zinc-400">
-          <span className="flex items-center gap-1.5">
-            <span
-              className="h-2 w-2 rounded-full"
-              style={{ backgroundColor: NET_WORTH_COLORS.portfolio }}
-            />
-            Portfolio
-          </span>
-          {includes.cash && (
-            <span className="flex items-center gap-1.5">
-              <span
-                className="h-2 w-2 rounded-full"
-                style={{ backgroundColor: NET_WORTH_COLORS.cash }}
-              />
-              Cash
-            </span>
-          )}
-          {includes.realEstate && (
-            <span className="flex items-center gap-1.5">
-              <span
-                className="h-2 w-2 rounded-full"
-                style={{ backgroundColor: NET_WORTH_COLORS.realEstate }}
-              />
-              Real Estate
-            </span>
-          )}
-        </div>
-      )}
     </section>
   );
 }

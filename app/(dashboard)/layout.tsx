@@ -1,5 +1,4 @@
 import { AppShell } from "@/components/AppShell";
-import { RefreshPricesButton } from "@/components/RefreshPricesButton";
 import {
   getCurrentUserRole,
   getPortfolioContext,
@@ -33,13 +32,10 @@ export default async function DashboardLayout({
       readOnly={readOnly}
       portfolios={portfolios}
       portfolioContext={portfolioContext}
+      canRefreshPrices={canRefreshPrices}
+      lastPriceUpdate={lastPriceUpdate?.toISOString() ?? null}
     >
       {children}
-      {canRefreshPrices && (
-        <RefreshPricesButton
-          lastPriceUpdate={lastPriceUpdate?.toISOString() ?? null}
-        />
-      )}
     </AppShell>
   );
 }

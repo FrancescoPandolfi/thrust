@@ -134,10 +134,10 @@ export function PortfolioOverview({
                 Today
               </p>
               <Link
-                href="/returns"
+                href="/net-worth"
                 className="text-xs text-zinc-500 transition-colors hover:text-accent"
               >
-                Returns →
+                Details →
               </Link>
             </div>
             <p

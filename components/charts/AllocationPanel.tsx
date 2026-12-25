@@ -16,12 +16,12 @@ type Props = {
 };
 
 const MODES: { id: Mode; label: string }[] = [
-  { id: "category", label: "Category" },
   { id: "title", label: "Title" },
+  { id: "category", label: "Category" },
 ];
 
 export function AllocationPanel({ allocation, positions }: Props) {
-  const [mode, setMode] = useState<Mode>("category");
+  const [mode, setMode] = useState<Mode>("title");
 
   const coloredAllocation = allocation.map((slice) => ({
     ...slice,

@@ -283,6 +283,7 @@ export async function addPortfolioMemberAction(
     }
 
     const member = await addPortfolioMember(context.id, email, roleRaw);
+    revalidatePath("/settings");
     revalidatePath("/settings/portfolio");
     return { ok: true, member };
   } catch (error) {
@@ -307,6 +308,7 @@ export async function updatePortfolioMemberRoleAction(
     }
 
     await updatePortfolioMemberRole(context.id, memberUserId, role);
+    revalidatePath("/settings");
     revalidatePath("/settings/portfolio");
     return { ok: true };
   } catch (error) {
@@ -327,6 +329,7 @@ export async function removePortfolioMemberAction(
     }
 
     await removePortfolioMember(context.id, memberUserId);
+    revalidatePath("/settings");
     revalidatePath("/settings/portfolio");
     return { ok: true };
   } catch (error) {

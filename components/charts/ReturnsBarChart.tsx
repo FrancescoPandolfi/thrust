@@ -39,11 +39,13 @@ type Props = {
   data:
     | ({ date: string } & ReturnChartRow)[]
     | ({ week: string } & ReturnChartRow)[]
-    | ({ month: string } & ReturnChartRow)[];
-  indexKey: "date" | "week" | "month";
+    | ({ month: string } & ReturnChartRow)[]
+    | ({ year: string } & ReturnChartRow)[];
+  indexKey: "date" | "week" | "month" | "year";
   title: string;
   headerLeft?: ReactNode;
   embedded?: boolean;
+  defaultUnit?: MetricUnit;
 };
 
 const UNIT_OPTIONS: { id: MetricUnit; label: string }[] = [
@@ -88,8 +90,9 @@ export function ReturnsBarChart({
   title,
   headerLeft,
   embedded = false,
+  defaultUnit = "pct",
 }: Props) {
-  const [unit, setUnit] = useState<MetricUnit>("pct");
+  const [unit, setUnit] = useState<MetricUnit>(defaultUnit);
 
   const positives = data.filter((row) => row.returnEur > 0.005).length;
   const negatives = data.filter((row) => row.returnEur < -0.005).length;

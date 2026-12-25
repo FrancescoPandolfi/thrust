@@ -73,6 +73,7 @@ export async function createUserAction(
     role: roleRaw,
   });
 
+  revalidatePath("/settings");
   revalidatePath("/settings/users");
   return {
     ok: true,
