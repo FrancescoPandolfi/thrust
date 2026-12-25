@@ -43,6 +43,7 @@ type Props = {
   indexKey: "date" | "week" | "month";
   title: string;
   headerLeft?: ReactNode;
+  embedded?: boolean;
 };
 
 const UNIT_OPTIONS: { id: MetricUnit; label: string }[] = [
@@ -81,7 +82,13 @@ function ReturnsTooltip({
   );
 }
 
-export function ReturnsBarChart({ data, indexKey, title, headerLeft }: Props) {
+export function ReturnsBarChart({
+  data,
+  indexKey,
+  title,
+  headerLeft,
+  embedded = false,
+}: Props) {
   const [unit, setUnit] = useState<MetricUnit>("pct");
 
   const positives = data.filter((row) => row.returnEur > 0.005).length;
@@ -98,7 +105,13 @@ export function ReturnsBarChart({ data, indexKey, title, headerLeft }: Props) {
   const dataKey = unit === "pct" ? "returnPct" : "returnEur";
 
   return (
-    <section className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
+    <section
+      className={
+        embedded
+          ? "p-4"
+          : "rounded-xl border border-zinc-800 bg-zinc-900 p-4"
+      }
+    >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-sm font-medium text-zinc-100">{title}</h2>

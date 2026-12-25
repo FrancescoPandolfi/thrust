@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { CATEGORY_COLORS } from "@/components/charts/chartTheme";
 import type { ComputedPosition } from "@/lib/calculations";
 import {
   formatEur,
@@ -35,7 +34,6 @@ export function PositionRow({
   const showSecondarySymbol =
     Boolean(position.isin && position.symbol && position.category !== "crypto");
   const detailPath = instrumentDetailPath(positionToInstrument(position));
-  const categoryColor = CATEGORY_COLORS[position.category] ?? "#DFFF00";
 
   return (
     <tr className="border-b border-zinc-800/60 transition-colors even:bg-zinc-900/50 hover:bg-zinc-800/25">
@@ -51,11 +49,11 @@ export function PositionRow({
           ) : (
             <span className="font-medium text-zinc-100">{position.title}</span>
           )}
-          <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 font-mono text-[11px] text-zinc-500">
+          <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 font-mono text-[11px] text-zinc-500">
             <span>{instrumentLabel}</span>
             {showSecondarySymbol && <span>· {position.symbol}</span>}
             {position.stale && (
-              <span className="rounded bg-amber-900/50 px-1.5 py-px font-sans text-[10px] font-medium text-amber-400">
+              <span className="rounded bg-amber-900/50 px-1 font-sans text-[10px] text-amber-400">
                 stale
               </span>
             )}
@@ -63,22 +61,8 @@ export function PositionRow({
         </div>
       </td>
 
-      <td className="px-4 py-3 text-right whitespace-nowrap">
-        <div className="inline-flex flex-col items-end">
-          <span className="font-mono text-xs tabular-nums text-zinc-300">
-            {formatPercentPoints(position.weightPct, 1)}
-          </span>
-          <div className="mt-1 h-1 w-14 overflow-hidden rounded-full bg-zinc-800">
-            <div
-              className="h-full rounded-full"
-              style={{
-                width: `${Math.min(100, Math.max(0, position.weightPct))}%`,
-                backgroundColor: categoryColor,
-                opacity: 0.85,
-              }}
-            />
-          </div>
-        </div>
+      <td className="px-4 py-3 text-right font-mono text-xs tabular-nums whitespace-nowrap text-zinc-400">
+        {formatPercentPoints(position.weightPct, 1)}
       </td>
 
       <td className="px-4 py-3 text-right font-mono tabular-nums whitespace-nowrap">
@@ -124,7 +108,7 @@ export function PositionRow({
           {plSign}
           {formatEur(position.plEur)}
         </div>
-        <div className={`mt-0.5 text-xs ${plColor} opacity-85`}>
+        <div className={`mt-0.5 text-xs ${plColor} opacity-80`}>
           {plSign}
           {formatPct(position.plPct)}
         </div>

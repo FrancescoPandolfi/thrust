@@ -5,7 +5,6 @@ import { AllocationByTitleChart } from "@/components/charts/AllocationByTitleCha
 import { AllocationDonut } from "@/components/charts/AllocationDonut";
 import { CATEGORY_LABEL_COLORS } from "@/components/charts/chartTheme";
 import type { ComputedPosition } from "@/lib/calculations";
-import { formatPercentPoints } from "@/lib/format";
 
 type AllocationSlice = { name: string; value: number };
 
@@ -17,8 +16,8 @@ type Props = {
 };
 
 const MODES: { id: Mode; label: string }[] = [
-  { id: "title", label: "Title" },
   { id: "category", label: "Category" },
+  { id: "title", label: "Title" },
 ];
 
 export function AllocationPanel({ allocation, positions }: Props) {
@@ -28,11 +27,6 @@ export function AllocationPanel({ allocation, positions }: Props) {
     ...slice,
     color: CATEGORY_LABEL_COLORS[slice.name],
   }));
-
-  const topHolding =
-    positions.length > 0
-      ? [...positions].sort((a, b) => b.valueEur - a.valueEur)[0]
-      : null;
 
   return (
     <aside className="flex flex-col rounded-xl border border-zinc-800 bg-zinc-900 p-4">
@@ -59,25 +53,13 @@ export function AllocationPanel({ allocation, positions }: Props) {
         </div>
       </div>
 
-      <div className="mt-3 min-h-[180px] max-h-[215px] flex-1 overflow-hidden">
+      <div className="mt-3 min-h-[170px] max-h-[205px] flex-1 overflow-hidden">
         {mode === "category" ? (
           <AllocationDonut data={coloredAllocation} compact embedded />
         ) : (
           <AllocationByTitleChart positions={positions} embedded />
         )}
       </div>
-
-      {topHolding && topHolding.valueEur > 0 && (
-        <div className="mt-3 flex items-center justify-between gap-2 border-t border-zinc-800 pt-2.5 text-xs">
-          <span className="shrink-0 text-zinc-500">Top holding</span>
-          <span className="min-w-0 truncate text-right text-zinc-300">
-            {topHolding.title}
-            <span className="ml-1.5 font-mono tabular-nums text-zinc-500">
-              ({formatPercentPoints(topHolding.weightPct, 0)})
-            </span>
-          </span>
-        </div>
-      )}
     </aside>
   );
 }

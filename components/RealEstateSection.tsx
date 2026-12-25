@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { NET_WORTH_COLORS } from "@/components/charts/chartTheme";
-import { formatDate, formatEur, formatPercentPoints } from "@/lib/format";
+import { formatEur, formatPercentPoints } from "@/lib/format";
 import type { RealEstateAsset } from "@/lib/schema";
 import { RealEstateDeleteConfirmModal } from "./RealEstateDeleteConfirmModal";
 import { RealEstateModal } from "./RealEstateModal";
@@ -44,7 +44,7 @@ export function RealEstateSection({
     <>
       <section
         className={`overflow-hidden rounded-xl border bg-zinc-900 transition-[opacity,border-color] ${
-          excluded ? "border-zinc-800/60 opacity-75" : "border-zinc-800"
+          excluded ? "border-zinc-800/60 opacity-65" : "border-zinc-800"
         }`}
       >
         <div className="flex items-center justify-between gap-3 border-b border-zinc-800 px-4 py-3">
@@ -55,17 +55,12 @@ export function RealEstateSection({
                 style={{ backgroundColor: NET_WORTH_COLORS.realEstate }}
               />
               <h2 className="text-sm font-medium text-zinc-200">Real Estate</h2>
-              {excluded && (
-                <span className="rounded bg-zinc-800 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-zinc-400">
-                  Excluded
-                </span>
-              )}
             </div>
             <p className="mt-0.5 font-mono text-xs tabular-nums text-zinc-400">
               {formatEur(realEstateValueEur)}
               {shareOfNetWorth != null && (
-                <span className="ml-1.5 font-sans text-zinc-500">
-                  · {formatPercentPoints(shareOfNetWorth)} of net worth
+                <span className="ml-1.5 text-zinc-500">
+                  · {formatPercentPoints(shareOfNetWorth, 0)}
                 </span>
               )}
             </p>
@@ -83,19 +78,12 @@ export function RealEstateSection({
         </div>
 
         {sortedAssets.length === 0 ? (
-          <p className="px-4 py-6 text-sm text-zinc-500">
-            No properties yet. Add your real estate holdings to include them in
-            your net worth.
-          </p>
+          <p className="px-4 py-6 text-sm text-zinc-500">No properties yet.</p>
         ) : (
           <div className="divide-y divide-zinc-800/60">
             {sortedAssets.map((asset) => {
               const value = Number.parseFloat(asset.valueEur);
-              const shareOfCategory =
-                realEstateValueEur > 0
-                  ? (value / realEstateValueEur) * 100
-                  : 0;
-              const rowNetWorthPct =
+              const pct =
                 !excluded && netWorthEur > 0
                   ? (value / netWorthEur) * 100
                   : null;
@@ -103,38 +91,21 @@ export function RealEstateSection({
               return (
                 <div
                   key={asset.id}
-                  className="flex items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-zinc-800/30"
+                  className="flex items-center justify-between gap-3 px-4 py-2.5 transition-colors hover:bg-zinc-800/25"
                 >
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-zinc-200">
-                      {asset.label}
-                    </p>
-                    <div className="mt-1 flex items-center gap-2">
-                      <div className="h-1 w-16 overflow-hidden rounded-full bg-zinc-800">
-                        <div
-                          className="h-full rounded-full"
-                          style={{
-                            width: `${Math.min(100, Math.max(0, shareOfCategory))}%`,
-                            backgroundColor: NET_WORTH_COLORS.realEstate,
-                            opacity: 0.75,
-                          }}
-                        />
-                      </div>
-                      <span className="text-xs text-zinc-500">
-                        Updated {formatDate(asset.updatedAt)}
-                      </span>
-                    </div>
-                  </div>
+                  <p className="min-w-0 flex-1 truncate text-sm text-zinc-200">
+                    {asset.label}
+                  </p>
 
-                  <div className="shrink-0 text-right">
-                    <p className="font-mono text-sm font-medium tabular-nums text-zinc-100">
+                  <div className="shrink-0 text-right font-mono tabular-nums">
+                    <span className="text-sm text-zinc-100">
                       {formatEur(value)}
-                    </p>
-                    <p className="font-mono text-xs tabular-nums text-zinc-500">
-                      {rowNetWorthPct != null
-                        ? `${formatPercentPoints(rowNetWorthPct)} NW`
-                        : formatPercentPoints(shareOfCategory)}
-                    </p>
+                    </span>
+                    {pct != null && (
+                      <span className="ml-2 text-xs text-zinc-500">
+                        {formatPercentPoints(pct, 1)}
+                      </span>
+                    )}
                   </div>
 
                   {!readOnly && (

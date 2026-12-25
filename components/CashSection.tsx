@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { NET_WORTH_COLORS } from "@/components/charts/chartTheme";
-import { formatDate, formatEur, formatPercentPoints } from "@/lib/format";
+import { formatEur, formatPercentPoints } from "@/lib/format";
 import type { CashBalance } from "@/lib/schema";
 import { CashBalanceModal } from "./CashBalanceModal";
 import { CashDeleteConfirmModal } from "./CashDeleteConfirmModal";
@@ -42,7 +42,7 @@ export function CashSection({
     <>
       <section
         className={`overflow-hidden rounded-xl border bg-zinc-900 transition-[opacity,border-color] ${
-          excluded ? "border-zinc-800/60 opacity-75" : "border-zinc-800"
+          excluded ? "border-zinc-800/60 opacity-65" : "border-zinc-800"
         }`}
       >
         <div className="flex items-center justify-between gap-3 border-b border-zinc-800 px-4 py-3">
@@ -53,17 +53,12 @@ export function CashSection({
                 style={{ backgroundColor: NET_WORTH_COLORS.cash }}
               />
               <h2 className="text-sm font-medium text-zinc-200">Cash</h2>
-              {excluded && (
-                <span className="rounded bg-zinc-800 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-zinc-400">
-                  Excluded
-                </span>
-              )}
             </div>
             <p className="mt-0.5 font-mono text-xs tabular-nums text-zinc-400">
               {formatEur(cashValueEur)}
               {shareOfNetWorth != null && (
-                <span className="ml-1.5 font-sans text-zinc-500">
-                  · {formatPercentPoints(shareOfNetWorth)} of net worth
+                <span className="ml-1.5 text-zinc-500">
+                  · {formatPercentPoints(shareOfNetWorth, 0)}
                 </span>
               )}
             </p>
@@ -81,17 +76,12 @@ export function CashSection({
         </div>
 
         {sortedBalances.length === 0 ? (
-          <p className="px-4 py-6 text-sm text-zinc-500">
-            No cash balances yet. Add your bank accounts or cash holdings to
-            include them in your net worth.
-          </p>
+          <p className="px-4 py-6 text-sm text-zinc-500">No cash balances yet.</p>
         ) : (
           <div className="divide-y divide-zinc-800/60">
             {sortedBalances.map((balance) => {
               const amount = Number.parseFloat(balance.amountEur);
-              const shareOfCategory =
-                cashValueEur > 0 ? (amount / cashValueEur) * 100 : 0;
-              const rowNetWorthPct =
+              const pct =
                 !excluded && netWorthEur > 0
                   ? (amount / netWorthEur) * 100
                   : null;
@@ -99,38 +89,21 @@ export function CashSection({
               return (
                 <div
                   key={balance.id}
-                  className="flex items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-zinc-800/30"
+                  className="flex items-center justify-between gap-3 px-4 py-2.5 transition-colors hover:bg-zinc-800/25"
                 >
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-zinc-200">
-                      {balance.label}
-                    </p>
-                    <div className="mt-1 flex items-center gap-2">
-                      <div className="h-1 w-16 overflow-hidden rounded-full bg-zinc-800">
-                        <div
-                          className="h-full rounded-full"
-                          style={{
-                            width: `${Math.min(100, Math.max(0, shareOfCategory))}%`,
-                            backgroundColor: NET_WORTH_COLORS.cash,
-                            opacity: 0.75,
-                          }}
-                        />
-                      </div>
-                      <span className="text-xs text-zinc-500">
-                        Updated {formatDate(balance.updatedAt)}
-                      </span>
-                    </div>
-                  </div>
+                  <p className="min-w-0 flex-1 truncate text-sm text-zinc-200">
+                    {balance.label}
+                  </p>
 
-                  <div className="shrink-0 text-right">
-                    <p className="font-mono text-sm font-medium tabular-nums text-zinc-100">
+                  <div className="shrink-0 text-right font-mono tabular-nums">
+                    <span className="text-sm text-zinc-100">
                       {formatEur(amount)}
-                    </p>
-                    <p className="font-mono text-xs tabular-nums text-zinc-500">
-                      {rowNetWorthPct != null
-                        ? `${formatPercentPoints(rowNetWorthPct)} NW`
-                        : formatPercentPoints(shareOfCategory)}
-                    </p>
+                    </span>
+                    {pct != null && (
+                      <span className="ml-2 text-xs text-zinc-500">
+                        {formatPercentPoints(pct, 1)}
+                      </span>
+                    )}
                   </div>
 
                   {!readOnly && (

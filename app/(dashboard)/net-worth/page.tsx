@@ -8,7 +8,7 @@ import { loadCurrentUserAssets } from "@/lib/user-assets";
 export const dynamic = "force-dynamic";
 
 export default async function NetWorthPage() {
-  const [role, { cash, realEstate }, { totals, allocation, portfolioIds }] =
+  const [role, { cash, realEstate }, { totals, portfolioIds }] =
     await Promise.all([
       getCurrentUserRole(),
       loadCurrentUserAssets(),
@@ -23,9 +23,6 @@ export default async function NetWorthPage() {
       positionsValueEur={totals.positionsValueEur}
       cashValueEur={totals.cashValueEur}
       realEstateValueEur={totals.realEstateValueEur}
-      totalPlEur={totals.totalPlEur}
-      totalPlPct={totals.totalPlPct}
-      portfolioAllocation={allocation}
       cash={cash}
       realEstate={realEstate}
       points={points}

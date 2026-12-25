@@ -29,7 +29,7 @@ import {
 } from "@/lib/format";
 import type { PerformancePoint } from "@/lib/returns-analytics";
 
-type ChartMode = "cumulative" | "value" | "drawdown";
+type ChartMode = "cumulative" | "value";
 type YScaleMode = "full" | "fit" | "zoom";
 
 type ValueChartPoint = {
@@ -40,13 +40,11 @@ type ValueChartPoint = {
 type Props = {
   series: PerformancePoint[];
   valueSeries: ValueChartPoint[];
-  rangeLabel: string;
 };
 
 const MODES: { id: ChartMode; label: string }[] = [
   { id: "cumulative", label: "Cumulative %" },
   { id: "value", label: "Value €" },
-  { id: "drawdown", label: "Drawdown" },
 ];
 
 const Y_SCALE_MODES = [
@@ -95,11 +93,9 @@ function valueDomain(values: number[], mode: YScaleMode): [number, number] {
 function PerformanceTooltip({
   active,
   payload,
-  mode,
 }: {
   active?: boolean;
   payload?: { payload: PerformancePoint }[];
-  mode: ChartMode;
 }) {
   if (!active || !payload?.length) return null;
   const row = payload[0].payload;
@@ -107,52 +103,28 @@ function PerformanceTooltip({
   const dayPos = row.dayReturnEur >= 0;
 
   return (
-    <div className="min-w-[205px] rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2.5 text-xs shadow-lg">
+    <div className="min-w-[190px] rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-xs shadow-lg">
       <p className="text-zinc-400">{row.label}</p>
-
-      {mode === "drawdown" ? (
-        <p className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-rose-400">
-          {formatPct(row.drawdownPct)}
-        </p>
-      ) : (
-        <p
-          className={`mt-0.5 font-mono text-sm font-semibold tabular-nums ${
-            cumPos ? "text-emerald-400" : "text-rose-400"
+      <p
+        className={`mt-0.5 font-mono text-sm font-semibold tabular-nums ${
+          cumPos ? "text-emerald-400" : "text-rose-400"
+        }`}
+      >
+        {cumPos ? "+" : ""}
+        {formatPct(row.cumulativePct)}
+      </p>
+      <div className="mt-1.5 flex items-center justify-between gap-4 border-t border-zinc-800 pt-1.5">
+        <span className="text-zinc-400">Day</span>
+        <span
+          className={`font-mono tabular-nums ${
+            dayPos ? "text-emerald-400" : "text-rose-400"
           }`}
         >
-          {cumPos ? "+" : ""}
-          {formatPct(row.cumulativePct)}
-        </p>
-      )}
-
-      <ul className="mt-2 space-y-1 border-t border-zinc-800 pt-2">
-        <li className="flex items-center justify-between gap-4">
-          <span className="text-zinc-400">Day return</span>
-          <span
-            className={`font-mono tabular-nums ${
-              dayPos ? "text-emerald-400" : "text-rose-400"
-            }`}
-          >
-            {dayPos ? "+" : ""}
-            {formatEur(row.dayReturnEur)} ({dayPos ? "+" : ""}
-            {formatPctAdaptive(row.dayReturnPct)})
-          </span>
-        </li>
-        <li className="flex items-center justify-between gap-4">
-          <span className="text-zinc-400">Positions value</span>
-          <span className="font-mono tabular-nums text-zinc-200">
-            {formatEur(row.positionsValueEur)}
-          </span>
-        </li>
-        {mode !== "drawdown" && row.drawdownPct < -0.0001 && (
-          <li className="flex items-center justify-between gap-4">
-            <span className="text-zinc-400">Drawdown</span>
-            <span className="font-mono tabular-nums text-rose-400/90">
-              {formatPct(row.drawdownPct)}
-            </span>
-          </li>
-        )}
-      </ul>
+          {dayPos ? "+" : ""}
+          {formatEur(row.dayReturnEur)} ({dayPos ? "+" : ""}
+          {formatPctAdaptive(row.dayReturnPct)})
+        </span>
+      </div>
     </div>
   );
 }
@@ -177,11 +149,7 @@ function ValueTooltip({
   );
 }
 
-export function ReturnsPerformanceChart({
-  series,
-  valueSeries,
-  rangeLabel,
-}: Props) {
+export function ReturnsPerformanceChart({ series, valueSeries }: Props) {
   const [mode, setMode] = useState<ChartMode>("cumulative");
   const [scaleMode, setScaleMode] = useState<YScaleMode>("fit");
 
@@ -191,20 +159,15 @@ export function ReturnsPerformanceChart({
   if (!hasPerformance && !hasValues) {
     return (
       <section className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
-        <h2 className="text-sm font-medium text-zinc-100">
-          Performance over time
-        </h2>
+        <h2 className="text-sm font-medium text-zinc-100">Performance</h2>
         <p className="mt-4 py-8 text-center text-sm text-zinc-400">
-          No portfolio history yet. Snapshots are captured daily at midnight
-          (Europe/Rome).
+          No portfolio history yet.
         </p>
       </section>
     );
   }
 
-  const effectiveMode: ChartMode =
-    !hasPerformance && mode !== "value" ? "value" : mode;
-
+  const effectiveMode: ChartMode = !hasPerformance ? "value" : mode;
   const latestCum = hasPerformance
     ? series[series.length - 1].cumulativePct
     : 0;
@@ -217,30 +180,15 @@ export function ReturnsPerformanceChart({
       )
     : ([0, 100] as [number, number]);
 
-  const subtitle = (() => {
-    if (effectiveMode === "cumulative" && hasPerformance) {
-      return `Compounded time-weighted return over ${rangeLabel}, excluding deposits and withdrawals.`;
-    }
-    if (effectiveMode === "drawdown" && hasPerformance) {
-      return `Percentage drop from the highest cumulative peak within ${rangeLabel}.`;
-    }
-    return `Market value of invested positions over ${rangeLabel} (includes capital flows).`;
-  })();
-
   return (
     <section className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="text-sm font-medium text-zinc-100">
-            Performance over time
-          </h2>
-          <p className="mt-0.5 text-xs text-zinc-400">{subtitle}</p>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-sm font-medium text-zinc-100">Performance</h2>
 
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex shrink-0 gap-0.5 rounded-md border border-zinc-800 bg-zinc-950 p-1">
             {MODES.map((item) => {
-              const disabled = item.id !== "value" && !hasPerformance;
+              const disabled = item.id === "cumulative" && !hasPerformance;
               return (
                 <button
                   key={item.id}
@@ -345,67 +293,6 @@ export function ReturnsPerformanceChart({
                 }}
               />
             </AreaChart>
-          ) : effectiveMode === "drawdown" ? (
-            <AreaChart
-              data={series}
-              margin={{ top: 8, right: 12, left: 4, bottom: 4 }}
-            >
-              <defs>
-                <linearGradient id="retDrawdownFill" x1="0" y1="0" x2="0" y2="1">
-                  <stop
-                    offset="5%"
-                    stopColor={CHART_NEGATIVE}
-                    stopOpacity={0.08}
-                  />
-                  <stop
-                    offset="95%"
-                    stopColor={CHART_NEGATIVE}
-                    stopOpacity={0.4}
-                  />
-                </linearGradient>
-              </defs>
-              <CartesianGrid
-                stroke={CHART_GRID}
-                strokeDasharray="3 3"
-                vertical={false}
-              />
-              <XAxis
-                dataKey="label"
-                tick={{ fill: CHART_AXIS, fontSize: 11 }}
-                axisLine={false}
-                tickLine={false}
-                minTickGap={24}
-              />
-              <YAxis
-                domain={["auto", 0]}
-                tick={{ fill: CHART_AXIS, fontSize: 11 }}
-                axisLine={false}
-                tickLine={false}
-                width={62}
-                tickFormatter={(value: number) => formatPct(value)}
-              />
-              <ReferenceLine y={0} stroke={CHART_GRID} />
-              <Tooltip
-                content={<PerformanceTooltip mode="drawdown" />}
-                cursor={chartTooltipCursor}
-                wrapperStyle={chartTooltipWrapperStyle}
-                contentStyle={chartTooltipContentStyle}
-              />
-              <Area
-                type="monotone"
-                dataKey="drawdownPct"
-                stroke={CHART_NEGATIVE}
-                strokeWidth={2}
-                fill="url(#retDrawdownFill)"
-                dot={false}
-                activeDot={{
-                  r: 5,
-                  fill: CHART_NEGATIVE,
-                  stroke: "rgb(9 9 11)",
-                  strokeWidth: 2,
-                }}
-              />
-            </AreaChart>
           ) : (
             <AreaChart
               data={series}
@@ -413,7 +300,7 @@ export function ReturnsPerformanceChart({
             >
               <defs>
                 <linearGradient id="retCumFill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor={cumStroke} stopOpacity={0.32} />
+                  <stop offset="5%" stopColor={cumStroke} stopOpacity={0.3} />
                   <stop offset="95%" stopColor={cumStroke} stopOpacity={0} />
                 </linearGradient>
               </defs>
@@ -438,7 +325,7 @@ export function ReturnsPerformanceChart({
               />
               <ReferenceLine y={0} stroke={CHART_GRID} strokeDasharray="3 3" />
               <Tooltip
-                content={<PerformanceTooltip mode="cumulative" />}
+                content={<PerformanceTooltip />}
                 cursor={chartTooltipCursor}
                 wrapperStyle={chartTooltipWrapperStyle}
                 contentStyle={chartTooltipContentStyle}

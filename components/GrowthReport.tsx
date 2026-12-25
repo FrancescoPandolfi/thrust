@@ -82,11 +82,10 @@ export function GrowthReport({ years }: Props) {
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-zinc-800 px-4 py-3">
         <div>
           <h2 className="text-sm font-medium text-zinc-200">
-            Monthly and yearly growth
+            Monthly &amp; yearly growth
           </h2>
-          <p className="mt-1 text-xs text-zinc-400">
-            Investments only, tracked since {formatDate(firstDate)}. Growth = net
-            deposits + market return. The current month and year run to now.
+          <p className="mt-0.5 text-xs text-zinc-500">
+            Investments only · since {formatDate(firstDate)}
           </p>
         </div>
         {years.length > 1 && (

@@ -31,15 +31,10 @@ const RANGES: { id: RangeId; days: number | null }[] = [
   { id: "All", days: null },
 ];
 
-type AllocationSlice = { name: string; value: number };
-
 type Props = {
   positionsValueEur: number;
   cashValueEur: number;
   realEstateValueEur: number;
-  totalPlEur: number;
-  totalPlPct: number;
-  portfolioAllocation: AllocationSlice[];
   cash: CashBalance[];
   realEstate: RealEstateAsset[];
   points: NetWorthSnapshotPoint[];
@@ -68,9 +63,6 @@ export function NetWorthPageClient({
   positionsValueEur,
   cashValueEur,
   realEstateValueEur,
-  totalPlEur,
-  totalPlPct,
-  portfolioAllocation,
   cash,
   realEstate,
   points,
@@ -118,7 +110,6 @@ export function NetWorthPageClient({
     [activePoints, live, includes],
   );
 
-  const currentYearGrowth = growth[0] ?? null;
   const currentMonthGrowth = growth[0]?.months[0] ?? null;
 
   const chartPoints = useMemo(() => {
@@ -145,14 +136,8 @@ export function NetWorthPageClient({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold text-zinc-100">Net Worth</h1>
-          <p className="mt-1 text-sm text-zinc-400">
-            Cash and real estate are personal — they stay the same when you
-            switch portfolios.
-          </p>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-2xl font-semibold text-zinc-100">Net Worth</h1>
 
         {activePoints.length > 0 && (
           <div className="flex flex-wrap items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-900 p-1">
@@ -179,15 +164,9 @@ export function NetWorthPageClient({
         positionsValueEur={positionsValueEur}
         cashValueEur={cashValueEur}
         realEstateValueEur={realEstateValueEur}
-        totalPlEur={totalPlEur}
-        totalPlPct={totalPlPct}
-        cashCount={cash.length}
-        realEstateCount={realEstate.length}
-        portfolioAllocation={portfolioAllocation}
         includes={includes}
         onIncludesChange={handleIncludesChange}
         currentMonthGrowth={currentMonthGrowth}
-        currentYearGrowth={currentYearGrowth}
       />
 
       <NetWorthHistoryChart

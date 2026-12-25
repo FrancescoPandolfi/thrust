@@ -105,15 +105,11 @@ export function ReturnsTable({
             : "rounded-xl border border-zinc-800 bg-zinc-900 p-8 text-center text-sm text-zinc-400"
         }
       >
-        No return history yet. A daily snapshot runs at midnight (Europe/Rome).
+        No return history yet.
       </div>
     );
   }
 
-  const maxAbsPct = rows.reduce(
-    (max, row) => Math.max(max, Math.abs(row.returnPct)),
-    0,
-  );
   const visibleRows = showAll ? rows : rows.slice(0, INITIAL_VISIBLE);
   const hasMore = rows.length > INITIAL_VISIBLE;
 
@@ -141,14 +137,10 @@ export function ReturnsTable({
               const isFlat = Math.abs(row.returnEur) < FLAT_THRESHOLD;
               const positive = row.returnEur >= 0;
               const colorClass = isFlat
-                ? "text-zinc-500"
+                ? "text-zinc-600"
                 : positive
                   ? "text-emerald-400"
                   : "text-rose-400";
-              const barPct =
-                maxAbsPct > 0
-                  ? (Math.abs(row.returnPct) / maxAbsPct) * 100
-                  : 0;
 
               return (
                 <tr
@@ -171,26 +163,12 @@ export function ReturnsTable({
                       ? "—"
                       : `${positive ? "+" : ""}${formatEur(row.returnEur)}`}
                   </td>
-                  <td className="px-4 py-2.5 text-right whitespace-nowrap">
-                    <div className="inline-flex items-center justify-end gap-2.5">
-                      <div className="hidden h-1.5 w-14 overflow-hidden rounded-full bg-zinc-800 sm:block">
-                        {!isFlat && barPct > 0 && (
-                          <div
-                            className={`h-full rounded-full ${
-                              positive ? "bg-emerald-400" : "bg-rose-400"
-                            }`}
-                            style={{ width: `${barPct}%` }}
-                          />
-                        )}
-                      </div>
-                      <span
-                        className={`min-w-[64px] font-mono tabular-nums ${colorClass}`}
-                      >
-                        {isFlat
-                          ? "—"
-                          : `${positive ? "+" : ""}${formatPct(row.returnPct)}`}
-                      </span>
-                    </div>
+                  <td
+                    className={`px-4 py-2.5 text-right font-mono tabular-nums whitespace-nowrap ${colorClass}`}
+                  >
+                    {isFlat
+                      ? "—"
+                      : `${positive ? "+" : ""}${formatPct(row.returnPct)}`}
                   </td>
                 </tr>
               );
@@ -202,7 +180,7 @@ export function ReturnsTable({
       {hasMore && (
         <div className="flex items-center justify-between border-t border-zinc-800 px-4 py-2.5 text-xs">
           <span className="text-zinc-500">
-            Showing {visibleRows.length} of {rows.length} entries
+            Showing {visibleRows.length} of {rows.length}
           </span>
           <button
             type="button"
