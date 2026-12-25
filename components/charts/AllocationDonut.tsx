@@ -9,7 +9,7 @@ import {
   Tooltip,
 } from "recharts";
 
-type Slice = { name: string; value: number };
+type Slice = { name: string; value: number; color?: string };
 
 type Props = {
   data: Slice[];
@@ -69,8 +69,9 @@ export function AllocationDonut({ data, compact = false, embedded = false }: Pro
   }
 
   const total = data.reduce((sum, item) => sum + item.value, 0);
-  const slices = data.map((item) => ({
+  const slices = data.map((item, index) => ({
     ...item,
+    color: item.color ?? SLICE_COLORS[index % SLICE_COLORS.length],
     pct: total > 0 ? (item.value / total) * 100 : 0,
   }));
 
@@ -93,11 +94,8 @@ export function AllocationDonut({ data, compact = false, embedded = false }: Pro
                 stroke="rgb(9 9 11)"
                 strokeWidth={2}
               >
-                {slices.map((slice, index) => (
-                  <Cell
-                    key={slice.name}
-                    fill={SLICE_COLORS[index % SLICE_COLORS.length]}
-                  />
+                {slices.map((slice) => (
+                  <Cell key={slice.name} fill={slice.color} />
                 ))}
               </Pie>
               <Tooltip content={<AllocationTooltip />} />
@@ -105,12 +103,12 @@ export function AllocationDonut({ data, compact = false, embedded = false }: Pro
           </ResponsiveContainer>
         </div>
         <ul className="w-full space-y-1.5 text-xs">
-          {slices.map((slice, index) => (
+          {slices.map((slice) => (
             <li key={slice.name} className="flex items-center gap-2">
               <span
                 className="h-2 w-2 shrink-0 rounded-full"
                 style={{
-                  backgroundColor: SLICE_COLORS[index % SLICE_COLORS.length],
+                  backgroundColor: slice.color,
                 }}
               />
               <span className="min-w-0 flex-1 truncate text-zinc-300">
@@ -157,11 +155,8 @@ export function AllocationDonut({ data, compact = false, embedded = false }: Pro
                 stroke="rgb(9 9 11)"
                 strokeWidth={2}
               >
-                {slices.map((slice, index) => (
-                  <Cell
-                    key={slice.name}
-                    fill={SLICE_COLORS[index % SLICE_COLORS.length]}
-                  />
+                {slices.map((slice) => (
+                  <Cell key={slice.name} fill={slice.color} />
                 ))}
               </Pie>
               <Tooltip content={<AllocationTooltip />} />
@@ -169,12 +164,12 @@ export function AllocationDonut({ data, compact = false, embedded = false }: Pro
           </ResponsiveContainer>
         </div>
         <ul className="flex flex-1 flex-wrap gap-x-6 gap-y-2 text-sm sm:flex-col">
-          {slices.map((slice, index) => (
+          {slices.map((slice) => (
             <li key={slice.name} className="flex items-center gap-2">
               <span
                 className="h-2.5 w-2.5 shrink-0 rounded-full"
                 style={{
-                  backgroundColor: SLICE_COLORS[index % SLICE_COLORS.length],
+                  backgroundColor: slice.color,
                 }}
               />
               <span className="text-zinc-300">{slice.name}</span>

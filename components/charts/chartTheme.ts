@@ -4,6 +4,12 @@ export const CHART_AXIS = "rgb(161 161 170)";
 export const CHART_POSITIVE = "#34d399";
 export const CHART_NEGATIVE = "#fb7185";
 
+export const NET_WORTH_COLORS = {
+  portfolio: "#DFFF00",
+  cash: "#34d399",
+  realEstate: "#a78bfa",
+} as const;
+
 export const chartTooltipCursor = { fill: "rgb(39 39 42 / 0.35)" };
 
 export const chartTooltipWrapperStyle = {

@@ -3,6 +3,14 @@ import { getCurrentUserId } from "./auth";
 import { getRomeDate } from "./dates";
 import { getDb } from "./db";
 import {
+  buildNetWorthGrowth,
+  type NetWorthGrowthRow,
+  type NetWorthGrowthYear,
+  type NetWorthIncludes,
+  type NetWorthParts,
+  type NetWorthPoint,
+} from "./net-worth-calc";
+import {
   cashBalances,
   dailySnapshots,
   realEstateAssets,
@@ -10,30 +18,14 @@ import {
   users,
 } from "./schema";
 
-export type NetWorthParts = {
-  positionsEur: number;
-  cashEur: number;
-  realEstateEur: number;
+export {
+  buildNetWorthGrowth,
+  type NetWorthGrowthRow,
+  type NetWorthGrowthYear,
+  type NetWorthIncludes,
+  type NetWorthParts,
+  type NetWorthPoint,
 };
-
-export type NetWorthGrowthRow = {
-  /** "yyyy-MM" for months, "yyyy" for years. */
-  period: string;
-  startDate: string;
-  startValueEur: number;
-  endValueEur: number;
-  growthEur: number;
-  /** Null when the period starts from zero. */
-  growthPct: number | null;
-  /** Change of each part; together they add up to growthEur. */
-  change: NetWorthParts;
-};
-
-export type NetWorthGrowthYear = NetWorthGrowthRow & {
-  months: NetWorthGrowthRow[];
-};
-
-type NetWorthPoint = NetWorthParts & { date: string };
 
 /** Save today's cash and real estate totals for every user. */
 export async function captureUserAssetSnapshots(): Promise<void> {
@@ -83,64 +75,12 @@ export async function captureUserAssetSnapshots(): Promise<void> {
     });
 }
 
-function totalEur(parts: NetWorthParts): number {
-  return parts.positionsEur + parts.cashEur + parts.realEstateEur;
-}
-
-/** Each period runs from its first point to the next period's first point, or to live. */
-function growthByPeriod(
-  points: NetWorthPoint[],
-  live: NetWorthParts,
-  periodLength: number,
-): NetWorthGrowthRow[] {
-  const starts = points.filter(
-    (point, i) =>
-      i === 0 ||
-      point.date.slice(0, periodLength) !==
-        points[i - 1].date.slice(0, periodLength),
-  );
-
-  return starts
-    .map((start, i): NetWorthGrowthRow => {
-      const end = starts[i + 1] ?? live;
-      const startValueEur = totalEur(start);
-      const endValueEur = totalEur(end);
-      const growthEur = endValueEur - startValueEur;
-      return {
-        period: start.date.slice(0, periodLength),
-        startDate: start.date,
-        startValueEur,
-        endValueEur,
-        growthEur,
-        growthPct: startValueEur > 0 ? growthEur / startValueEur : null,
-        change: {
-          positionsEur: end.positionsEur - start.positionsEur,
-          cashEur: end.cashEur - start.cashEur,
-          realEstateEur: end.realEstateEur - start.realEstateEur,
-        },
-      };
-    })
-    .reverse();
-}
-
-export function buildNetWorthGrowth(
-  points: NetWorthPoint[],
-  live: NetWorthParts,
-): NetWorthGrowthYear[] {
-  const months = growthByPeriod(points, live, 7);
-  return growthByPeriod(points, live, 4).map((year) => ({
-    ...year,
-    months: months.filter((month) => month.period.startsWith(year.period)),
-  }));
-}
-
-/** Net worth growth for the current user, over days where every part was saved. */
-export async function getNetWorthGrowth(
+/** Daily net worth points for the current user, over days where every part was saved. */
+export async function getNetWorthPoints(
   portfolioIds: string[],
-  live: NetWorthParts,
-): Promise<NetWorthGrowthYear[]> {
+): Promise<NetWorthPoint[]> {
   const userId = await getCurrentUserId();
-  if (!userId) return [];
+  if (!userId || portfolioIds.length === 0) return [];
 
   const rows = await getDb()
     .select({
@@ -165,13 +105,19 @@ export async function getNetWorthGrowth(
     )
     .orderBy(asc(userAssetSnapshots.date));
 
-  return buildNetWorthGrowth(
-    rows.map((row) => ({
-      date: row.date,
-      positionsEur: Number.parseFloat(row.positions),
-      cashEur: Number.parseFloat(row.cash),
-      realEstateEur: Number.parseFloat(row.realEstate),
-    })),
-    live,
-  );
+  return rows.map((row) => ({
+    date: row.date,
+    positionsEur: Number.parseFloat(row.positions),
+    cashEur: Number.parseFloat(row.cash),
+    realEstateEur: Number.parseFloat(row.realEstate),
+  }));
+}
+
+/** Net worth growth for the current user, over days where every part was saved. */
+export async function getNetWorthGrowth(
+  portfolioIds: string[],
+  live: NetWorthParts,
+): Promise<NetWorthGrowthYear[]> {
+  const points = await getNetWorthPoints(portfolioIds);
+  return buildNetWorthGrowth(points, live);
 }
