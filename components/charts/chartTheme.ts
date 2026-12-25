@@ -10,6 +10,20 @@ export const NET_WORTH_COLORS = {
   realEstate: "#a78bfa",
 } as const;
 
+export const CATEGORY_COLORS: Record<string, string> = {
+  equity_etf: "#DFFF00",
+  etp_etc: "#fbbf24",
+  bond_etf: "#38bdf8",
+  crypto: "#a78bfa",
+};
+
+export const CATEGORY_LABEL_COLORS: Record<string, string> = {
+  "Equity ETF": "#DFFF00",
+  "ETP / ETC": "#fbbf24",
+  "Bond ETF": "#38bdf8",
+  Crypto: "#a78bfa",
+};
+
 export const chartTooltipCursor = { fill: "rgb(39 39 42 / 0.35)" };
 
 export const chartTooltipWrapperStyle = {

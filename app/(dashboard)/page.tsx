@@ -64,6 +64,7 @@ export default async function HomePage() {
 
         <PortfolioOverview
           totalValueEur={totals.positionsValueEur}
+          totalLoadEur={totals.totalLoadEur}
           totalPlEur={totals.totalPlEur}
           totalPlPct={totals.totalPlPct}
           todayReturnEur={today.returnEur}
