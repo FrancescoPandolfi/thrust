@@ -1,11 +1,15 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { GrowthReport } from "@/components/GrowthReport";
-import { ReturnsBarChart } from "@/components/charts/ReturnsBarChart";
 import { ReturnsOverview } from "@/components/ReturnsOverview";
 import { ReturnsTable } from "@/components/ReturnsTable";
+import { TodayAttributionTable } from "@/components/TodayAttributionTable";
+import { ReturnsBarChart } from "@/components/charts/ReturnsBarChart";
+import { ReturnsPerformanceChart } from "@/components/charts/ReturnsPerformanceChart";
+import { formatDate, formatMonthYear } from "@/lib/format";
+import { buildPeriodAnalytics } from "@/lib/returns-analytics";
 import type {
   ChartPoint,
   DailyReturnRow,
@@ -14,7 +18,6 @@ import type {
   TodayAttributionRow,
   WeeklyReturnRow,
 } from "@/lib/returns";
-import { formatDate, formatMonthYear } from "@/lib/format";
 
 type TodaySummary = {
   date: string;
@@ -47,6 +50,12 @@ const RANGES = [
 
 type Period = "daily" | "weekly" | "monthly";
 
+const PERIODS: { id: Period; label: string }[] = [
+  { id: "daily", label: "Daily" },
+  { id: "weekly", label: "Weekly" },
+  { id: "monthly", label: "Monthly" },
+];
+
 export function ReturnsPageClient({
   today,
   growth,
@@ -70,53 +79,106 @@ export function ReturnsPageClient({
     [router, searchParams],
   );
 
-  const dailyChartData = [...daily]
-    .sort((a, b) => a.date.localeCompare(b.date))
-    .map((d) => ({
-      date: formatDate(d.date),
-      returnPct: d.returnPct,
-      returnEur: d.returnEur,
-    }));
+  const analytics = useMemo(
+    () => buildPeriodAnalytics(daily, today),
+    [daily, today],
+  );
 
-  const weeklyChartData = [...weekly]
-    .sort((a, b) => a.week.localeCompare(b.week))
-    .map((w) => ({
-      week: formatDate(w.week),
-      returnPct: w.returnPct,
-      returnEur: w.returnEur,
-    }));
+  const dailyChartData = useMemo(
+    () =>
+      [...daily]
+        .sort((a, b) => a.date.localeCompare(b.date))
+        .map((d) => ({
+          date: formatDate(d.date),
+          returnPct: d.returnPct,
+          returnEur: d.returnEur,
+        })),
+    [daily],
+  );
 
-  const monthlyChartData = [...monthly]
-    .sort((a, b) => a.month.localeCompare(b.month))
-    .map((m) => ({
-      month: formatMonthYear(m.month),
-      returnPct: m.returnPct,
-      returnEur: m.returnEur,
-    }));
+  const weeklyChartData = useMemo(
+    () =>
+      [...weekly]
+        .sort((a, b) => a.week.localeCompare(b.week))
+        .map((w) => ({
+          week: formatDate(w.week),
+          returnPct: w.returnPct,
+          returnEur: w.returnEur,
+        })),
+    [weekly],
+  );
 
-  const chartPoints = new Map<string, number>();
-  for (const point of chart) {
-    chartPoints.set(point.date, point.positionsValueEur);
-  }
-  if (today.endValueEur != null) {
-    chartPoints.set(today.date, today.endValueEur);
-  }
-  const chartData = [...chartPoints.entries()]
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([date, positionsValueEur]) => ({
-      date: formatDate(date),
-      positionsValueEur,
-    }));
+  const monthlyChartData = useMemo(
+    () =>
+      [...monthly]
+        .sort((a, b) => a.month.localeCompare(b.month))
+        .map((m) => ({
+          month: formatMonthYear(m.month),
+          returnPct: m.returnPct,
+          returnEur: m.returnEur,
+        })),
+    [monthly],
+  );
+
+  const valueChartData = useMemo(() => {
+    const chartPoints = new Map<string, number>();
+    for (const point of chart) {
+      chartPoints.set(point.date, point.positionsValueEur);
+    }
+    if (today.endValueEur != null) {
+      chartPoints.set(today.date, today.endValueEur);
+    }
+    return [...chartPoints.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([date, positionsValueEur]) => ({
+        date: formatDate(date),
+        positionsValueEur,
+      }));
+  }, [chart, today.date, today.endValueEur]);
+
+  const activePeriodCount =
+    period === "daily"
+      ? daily.length
+      : period === "weekly"
+        ? weekly.length
+        : monthly.length;
+
+  const periodSwitcher = (
+    <div className="flex shrink-0 gap-0.5 rounded-md border border-zinc-800 bg-zinc-950 p-1">
+      {PERIODS.map((item) => (
+        <button
+          key={item.id}
+          type="button"
+          aria-pressed={period === item.id}
+          onClick={() => setPeriod(item.id)}
+          className={`cursor-pointer rounded px-2.5 py-0.5 text-xs font-medium transition-colors ${
+            period === item.id
+              ? "bg-zinc-800 text-accent"
+              : "text-zinc-500 hover:bg-zinc-800/50 hover:text-zinc-300"
+          }`}
+        >
+          {item.label}
+        </button>
+      ))}
+    </div>
+  );
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold text-zinc-100">Returns</h1>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold text-zinc-100">Returns</h1>
+          <p className="mt-1 text-sm text-zinc-400">
+            Time-weighted market performance, excluding capital flows.
+          </p>
+        </div>
+
         <div className="flex flex-wrap items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-900 p-1">
           {RANGES.map((range) => (
             <button
               key={range.label}
               type="button"
+              aria-pressed={currentRange === range.label}
               onClick={() => setRange(range.label)}
               className={`cursor-pointer rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
                 currentRange === range.label
@@ -130,89 +192,90 @@ export function ReturnsPageClient({
         </div>
       </div>
 
-      <ReturnsOverview today={today} chart={chartData} />
+      <ReturnsOverview
+        today={today}
+        analytics={analytics}
+        rangeLabel={currentRange}
+      />
+
+      <ReturnsPerformanceChart
+        series={analytics.series}
+        valueSeries={valueChartData}
+        rangeLabel={currentRange}
+      />
+
+      {today.attribution && today.attribution.length > 0 && (
+        <TodayAttributionTable
+          rows={today.attribution}
+          bookReturnEur={today.returnEur}
+        />
+      )}
 
       <GrowthReport years={growth} />
 
-      <section className="space-y-4">
-        <div className="flex items-center justify-between gap-4">
-          <div className="flex gap-1 rounded-lg border border-zinc-800 bg-zinc-900 p-1">
-            <button
-              type="button"
-              onClick={() => setPeriod("daily")}
-              className={`cursor-pointer rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
-                period === "daily"
-                  ? "bg-zinc-800 text-accent"
-                  : "text-zinc-400 hover:bg-zinc-800/50 hover:text-zinc-200"
-              }`}
-            >
-              Daily
-            </button>
-            <button
-              type="button"
-              onClick={() => setPeriod("weekly")}
-              className={`cursor-pointer rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
-                period === "weekly"
-                  ? "bg-zinc-800 text-accent"
-                  : "text-zinc-400 hover:bg-zinc-800/50 hover:text-zinc-200"
-              }`}
-            >
-              Weekly
-            </button>
-            <button
-              type="button"
-              onClick={() => setPeriod("monthly")}
-              className={`cursor-pointer rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
-                period === "monthly"
-                  ? "bg-zinc-800 text-accent"
-                  : "text-zinc-400 hover:bg-zinc-800/50 hover:text-zinc-200"
-              }`}
-            >
-              Monthly
-            </button>
-          </div>
-        </div>
-
-        {(() => {
-          switch (period) {
-            case "daily":
-              return (
-                <ReturnsBarChart
-                  data={dailyChartData}
-                  indexKey="date"
-                  title="Daily returns"
-                />
-              );
-            case "weekly":
-              return (
-                <ReturnsBarChart
-                  data={weeklyChartData}
-                  indexKey="week"
-                  title="Weekly returns"
-                />
-              );
-            case "monthly":
-              return (
-                <ReturnsBarChart
-                  data={monthlyChartData}
-                  indexKey="month"
-                  title="Monthly returns"
-                />
-              );
-            default: {
-              const _exhaustive: never = period;
-              return _exhaustive;
-            }
+      {(() => {
+        switch (period) {
+          case "daily":
+            return (
+              <ReturnsBarChart
+                data={dailyChartData}
+                indexKey="date"
+                title="Daily returns"
+                headerLeft={periodSwitcher}
+              />
+            );
+          case "weekly":
+            return (
+              <ReturnsBarChart
+                data={weeklyChartData}
+                indexKey="week"
+                title="Weekly returns"
+                headerLeft={periodSwitcher}
+              />
+            );
+          case "monthly":
+            return (
+              <ReturnsBarChart
+                data={monthlyChartData}
+                indexKey="month"
+                title="Monthly returns"
+                headerLeft={periodSwitcher}
+              />
+            );
+          default: {
+            const _exhaustive: never = period;
+            return _exhaustive;
           }
-        })()}
-      </section>
+        }
+      })()}
 
       <section>
         <div className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900">
-          <div className="border-b border-zinc-800 px-4 py-3">
-            <h2 className="text-sm font-medium text-zinc-200">History</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 px-4 py-3">
+            <div>
+              <h2 className="text-sm font-medium text-zinc-200">
+                Return history
+              </h2>
+              <p className="text-xs text-zinc-500">
+                {activePeriodCount}{" "}
+                {period === "daily"
+                  ? activePeriodCount === 1
+                    ? "day"
+                    : "days"
+                  : period === "weekly"
+                    ? activePeriodCount === 1
+                      ? "week"
+                      : "weeks"
+                    : activePeriodCount === 1
+                      ? "month"
+                      : "months"}{" "}
+                in {currentRange}
+              </p>
+            </div>
+            {periodSwitcher}
           </div>
           <ReturnsTable
+            key={period}
             period={period}
             daily={daily}
             weekly={weekly}

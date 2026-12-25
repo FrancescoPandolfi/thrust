@@ -23,7 +23,7 @@ function rangeToFrom(range: string | undefined): string | undefined {
     case "1Y":
       return formatIsoDate(subDays(now, 365));
     case "All":
-      return undefined;
+      return "1970-01-01";
     default:
       return formatIsoDate(subDays(now, 90));
   }

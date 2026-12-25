@@ -1,3 +1,6 @@
+"use client";
+
+import { useState } from "react";
 import { formatDate, formatEur, formatMonthYear, formatPct } from "@/lib/format";
 import type {
   DailyReturnRow,
@@ -23,6 +26,9 @@ type TableRow = {
   returnEur: number;
   returnPct: number;
 };
+
+const INITIAL_VISIBLE = 20;
+const FLAT_THRESHOLD = 0.005;
 
 function rowsForPeriod(
   period: Period,
@@ -87,6 +93,7 @@ export function ReturnsTable({
   monthly,
   embedded = false,
 }: Props) {
+  const [showAll, setShowAll] = useState(false);
   const rows = rowsForPeriod(period, daily, weekly, monthly);
 
   if (rows.length === 0) {
@@ -103,8 +110,21 @@ export function ReturnsTable({
     );
   }
 
+  const maxAbsPct = rows.reduce(
+    (max, row) => Math.max(max, Math.abs(row.returnPct)),
+    0,
+  );
+  const visibleRows = showAll ? rows : rows.slice(0, INITIAL_VISIBLE);
+  const hasMore = rows.length > INITIAL_VISIBLE;
+
   return (
-    <div className={embedded ? "" : "overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900"}>
+    <div
+      className={
+        embedded
+          ? ""
+          : "overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900"
+      }
+    >
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
@@ -117,37 +137,60 @@ export function ReturnsTable({
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => {
+            {visibleRows.map((row) => {
+              const isFlat = Math.abs(row.returnEur) < FLAT_THRESHOLD;
               const positive = row.returnEur >= 0;
+              const colorClass = isFlat
+                ? "text-zinc-500"
+                : positive
+                  ? "text-emerald-400"
+                  : "text-rose-400";
+              const barPct =
+                maxAbsPct > 0
+                  ? (Math.abs(row.returnPct) / maxAbsPct) * 100
+                  : 0;
+
               return (
                 <tr
                   key={row.key}
-                  className="border-b border-zinc-800/60 even:bg-zinc-900/50"
+                  className="border-b border-zinc-800/60 transition-colors even:bg-zinc-900/50 hover:bg-zinc-800/25"
                 >
-                  <td className="px-4 py-2.5 font-mono text-zinc-300">
+                  <td className="px-4 py-2.5 font-mono whitespace-nowrap text-zinc-300">
                     {row.label}
                   </td>
-                  <td className="px-4 py-2.5 text-right font-mono tabular-nums text-zinc-400">
+                  <td className="px-4 py-2.5 text-right font-mono tabular-nums whitespace-nowrap text-zinc-400">
                     {formatEur(row.startValueEur)}
                   </td>
-                  <td className="px-4 py-2.5 text-right font-mono tabular-nums text-zinc-200">
+                  <td className="px-4 py-2.5 text-right font-mono tabular-nums whitespace-nowrap text-zinc-200">
                     {formatEur(row.endValueEur)}
                   </td>
                   <td
-                    className={`px-4 py-2.5 text-right font-mono tabular-nums ${
-                      positive ? "text-emerald-400" : "text-rose-400"
-                    }`}
+                    className={`px-4 py-2.5 text-right font-mono tabular-nums whitespace-nowrap ${colorClass}`}
                   >
-                    {positive ? "+" : ""}
-                    {formatEur(row.returnEur)}
+                    {isFlat
+                      ? "—"
+                      : `${positive ? "+" : ""}${formatEur(row.returnEur)}`}
                   </td>
-                  <td
-                    className={`px-4 py-2.5 text-right font-mono tabular-nums ${
-                      positive ? "text-emerald-400" : "text-rose-400"
-                    }`}
-                  >
-                    {positive ? "+" : ""}
-                    {formatPct(row.returnPct)}
+                  <td className="px-4 py-2.5 text-right whitespace-nowrap">
+                    <div className="inline-flex items-center justify-end gap-2.5">
+                      <div className="hidden h-1.5 w-14 overflow-hidden rounded-full bg-zinc-800 sm:block">
+                        {!isFlat && barPct > 0 && (
+                          <div
+                            className={`h-full rounded-full ${
+                              positive ? "bg-emerald-400" : "bg-rose-400"
+                            }`}
+                            style={{ width: `${barPct}%` }}
+                          />
+                        )}
+                      </div>
+                      <span
+                        className={`min-w-[64px] font-mono tabular-nums ${colorClass}`}
+                      >
+                        {isFlat
+                          ? "—"
+                          : `${positive ? "+" : ""}${formatPct(row.returnPct)}`}
+                      </span>
+                    </div>
                   </td>
                 </tr>
               );
@@ -155,6 +198,21 @@ export function ReturnsTable({
           </tbody>
         </table>
       </div>
+
+      {hasMore && (
+        <div className="flex items-center justify-between border-t border-zinc-800 px-4 py-2.5 text-xs">
+          <span className="text-zinc-500">
+            Showing {visibleRows.length} of {rows.length} entries
+          </span>
+          <button
+            type="button"
+            onClick={() => setShowAll((prev) => !prev)}
+            className="cursor-pointer rounded-md border border-zinc-800 bg-zinc-950 px-2.5 py-1 font-medium text-zinc-300 transition-colors hover:border-zinc-700 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+          >
+            {showAll ? "Show less" : `Show all (${rows.length})`}
+          </button>
+        </div>
+      )}
     </div>
   );
 }
