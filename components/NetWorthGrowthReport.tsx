@@ -13,6 +13,7 @@ import type {
 type Props = {
   years: NetWorthGrowthYear[];
   includes: NetWorthIncludes;
+  earliestPortfolioDate?: string | null;
 };
 
 const ZERO_THRESHOLD = 0.005;
@@ -51,7 +52,11 @@ function Cells({
   );
 }
 
-export function NetWorthGrowthReport({ years, includes }: Props) {
+export function NetWorthGrowthReport({
+  years,
+  includes,
+  earliestPortfolioDate = null,
+}: Props) {
   const [expandedYears, setExpandedYears] = useState<Set<string>>(
     () => new Set(years.length > 0 ? [years[0].period] : []),
   );
@@ -102,6 +107,15 @@ export function NetWorthGrowthReport({ years, includes }: Props) {
           <p className="mt-1 text-xs text-zinc-400">
             {scopeLabel}, tracked since {formatDate(firstDate)}. The current
             month and year run to now.
+            {(includes.cash || includes.realEstate) &&
+              earliestPortfolioDate &&
+              earliestPortfolioDate < firstDate && (
+                <>
+                  {" "}
+                  Hide cash and real estate to view portfolio history since{" "}
+                  {formatDate(earliestPortfolioDate)}.
+                </>
+              )}
           </p>
         </div>
         {years.length > 1 && (

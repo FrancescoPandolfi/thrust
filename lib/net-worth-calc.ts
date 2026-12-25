@@ -6,6 +6,13 @@ export type NetWorthParts = {
 
 export type NetWorthPoint = NetWorthParts & { date: string };
 
+export type NetWorthSnapshotPoint = {
+  date: string;
+  positionsEur: number;
+  cashEur: number | null;
+  realEstateEur: number | null;
+};
+
 export type NetWorthIncludes = {
   cash: boolean;
   realEstate: boolean;
@@ -15,6 +22,31 @@ export const DEFAULT_NET_WORTH_INCLUDES: NetWorthIncludes = {
   cash: true,
   realEstate: true,
 };
+
+export function filterPointsForIncludes(
+  snapshots: NetWorthSnapshotPoint[],
+  includes: NetWorthIncludes = DEFAULT_NET_WORTH_INCLUDES,
+): NetWorthPoint[] {
+  const needsUserAssets = includes.cash || includes.realEstate;
+  const result: NetWorthPoint[] = [];
+
+  for (const snapshot of snapshots) {
+    if (
+      needsUserAssets &&
+      (snapshot.cashEur === null || snapshot.realEstateEur === null)
+    ) {
+      continue;
+    }
+    result.push({
+      date: snapshot.date,
+      positionsEur: snapshot.positionsEur,
+      cashEur: snapshot.cashEur ?? 0,
+      realEstateEur: snapshot.realEstateEur ?? 0,
+    });
+  }
+
+  return result;
+}
 
 export type NetWorthGrowthRow = {
   /** "yyyy-MM" for months, "yyyy" for years. */

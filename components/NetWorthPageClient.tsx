@@ -10,10 +10,12 @@ import { formatIsoDate, parseIsoDate, subDays } from "@/lib/dates";
 import {
   buildNetWorthGrowth,
   DEFAULT_NET_WORTH_INCLUDES,
+  filterPointsForIncludes,
   totalNetWorthEur,
   type NetWorthIncludes,
   type NetWorthParts,
   type NetWorthPoint,
+  type NetWorthSnapshotPoint,
 } from "@/lib/net-worth-calc";
 import type { CashBalance, RealEstateAsset } from "@/lib/schema";
 
@@ -40,7 +42,7 @@ type Props = {
   portfolioAllocation: AllocationSlice[];
   cash: CashBalance[];
   realEstate: RealEstateAsset[];
-  points: NetWorthPoint[];
+  points: NetWorthSnapshotPoint[];
   todayDate: string;
   readOnly: boolean;
 };
@@ -104,19 +106,26 @@ export function NetWorthPageClient({
 
   const netWorthEur = totalNetWorthEur(live, includes);
 
+  const activePoints = useMemo(
+    () => filterPointsForIncludes(points, includes),
+    [points, includes],
+  );
+
+  const earliestPortfolioDate = points[0]?.date ?? null;
+
   const growth = useMemo(
-    () => buildNetWorthGrowth(points, live, includes),
-    [points, live, includes],
+    () => buildNetWorthGrowth(activePoints, live, includes),
+    [activePoints, live, includes],
   );
 
   const currentYearGrowth = growth[0] ?? null;
   const currentMonthGrowth = growth[0]?.months[0] ?? null;
 
   const chartPoints = useMemo(() => {
-    if (points.length === 0) return [];
+    if (activePoints.length === 0) return [];
 
     const byDate = new Map<string, NetWorthPoint>();
-    for (const point of points) {
+    for (const point of activePoints) {
       byDate.set(point.date, point);
     }
     byDate.set(todayDate, { date: todayDate, ...live });
@@ -132,7 +141,7 @@ export function NetWorthPageClient({
       subDays(parseIsoDate(todayDate), activeRange.days),
     );
     return merged.filter((point) => point.date >= cutoff);
-  }, [points, todayDate, live, range]);
+  }, [activePoints, todayDate, live, range]);
 
   return (
     <div className="space-y-6">
@@ -145,7 +154,7 @@ export function NetWorthPageClient({
           </p>
         </div>
 
-        {points.length > 0 && (
+        {activePoints.length > 0 && (
           <div className="flex flex-wrap items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-900 p-1">
             {RANGES.map((item) => (
               <button
@@ -204,7 +213,11 @@ export function NetWorthPageClient({
         />
       </div>
 
-      <NetWorthGrowthReport years={growth} includes={includes} />
+      <NetWorthGrowthReport
+        years={growth}
+        includes={includes}
+        earliestPortfolioDate={earliestPortfolioDate}
+      />
     </div>
   );
 }
