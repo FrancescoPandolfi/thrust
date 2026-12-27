@@ -202,3 +202,7 @@ Neon Console → **Backup & restore** → **Edit schedule** → **Daily** gives 
 - `GET /api/returns?period=day|week&from=&to=` — Return history and chart snapshots
 - `GET /api/cron/quotes` — Refresh all position quotes (Bearer auth, every 30 min on Pro)
 - `GET /api/cron/snapshot` — Capture midnight snapshot and recompute returns (Bearer auth)
+
+---
+
+Built by [Francesco Pandolfi](https://francescopandolfi.it/).
