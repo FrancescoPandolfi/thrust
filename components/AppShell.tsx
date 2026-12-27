@@ -15,6 +15,7 @@ import type { UserRole } from "@/lib/schema";
 const NAV = [
   { href: "/", label: "Portfolio" },
   { href: "/net-worth", label: "Net Worth" },
+  { href: "/piano", label: "Piano" },
   { href: "/settings", label: "Settings" },
 ];
 

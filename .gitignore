@@ -36,6 +36,9 @@ yarn-error.log*
 # local database dumps (never commit)
 /backups/
 
+# local personal investment plan (never commit)
+/investment-plan/
+
 # vercel
 .vercel
 

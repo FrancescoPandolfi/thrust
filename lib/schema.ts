@@ -1,5 +1,6 @@
 import {
   date,
+  jsonb,
   numeric,
   pgEnum,
   pgTable,
@@ -8,6 +9,11 @@ import {
   timestamp,
   uuid,
 } from "drizzle-orm/pg-core";
+import type {
+  InvestmentPlanDocument,
+  PlanReviewEntry,
+  PlanTrancheProgress,
+} from "./investment-plan-types";
 
 export const categoryEnum = pgEnum("category", [
   "equity_etf",
@@ -186,6 +192,34 @@ export const userAssetSnapshots = pgTable(
   (table) => [primaryKey({ columns: [table.userId, table.date] })],
 );
 
+export const investmentPlans = pgTable("investment_plans", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  horizon: text("horizon").notNull(),
+  sourceHash: text("source_hash").notNull(),
+  planData: jsonb("plan_data").$type<InvestmentPlanDocument>().notNull(),
+  checklistState: jsonb("checklist_state")
+    .$type<Record<string, boolean>>()
+    .notNull()
+    .default({}),
+  pacTranchesState: jsonb("pac_tranches_state")
+    .$type<Record<string, PlanTrancheProgress>>()
+    .notNull()
+    .default({}),
+  reviewLog: jsonb("review_log")
+    .$type<PlanReviewEntry[]>()
+    .notNull()
+    .default([]),
+  syncedAt: timestamp("synced_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
 export type Position = typeof positions.$inferSelect;
 export type Exchange = typeof exchanges.$inferSelect;
 export type QuoteSource = typeof quoteSources.$inferSelect;
@@ -193,6 +227,7 @@ export type CashBalance = typeof cashBalances.$inferSelect;
 export type RealEstateAsset = typeof realEstateAssets.$inferSelect;
 export type CapitalFlow = typeof capitalFlows.$inferSelect;
 export type DailySnapshot = typeof dailySnapshots.$inferSelect;
+export type InvestmentPlanRecord = typeof investmentPlans.$inferSelect;
 export type Category = (typeof categoryEnum.enumValues)[number];
 export type UserRole = (typeof userRoleEnum.enumValues)[number];
 export type PortfolioRole = (typeof portfolioRoleEnum.enumValues)[number];

@@ -14,7 +14,8 @@
     "db:migrate-portfolios": "dotenv -e .env.local -- tsx scripts/migrate-portfolios.ts",
     "db:migrate-user-assets": "dotenv -e .env.local -- tsx scripts/migrate-user-assets.ts",
     "db:reset-returns": "dotenv -e .env.local -- tsx scripts/reset-returns.ts",
-    "db:backup": "dotenv -e .env.local -- bash scripts/backup-db.sh"
+    "db:backup": "dotenv -e .env.local -- bash scripts/backup-db.sh",
+    "plan:sync": "dotenv -e .env.local -- tsx scripts/sync-plan.ts"
   },
   "overrides": {
     "react-is": "^19.0.0"
