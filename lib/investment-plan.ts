@@ -609,7 +609,7 @@ export async function loadInvestmentPlanPageData(): Promise<InvestmentPlanPageDa
     }
   } else if (mfActualWeightPct < mfBandMinSoftPct && mfRow) {
     activePhase = "rebalance";
-    phaseLabel = "Ribilanciamento Banda Managed Futures";
+    phaseLabel = `Ribilanciamento Banda ${mfRow.target.instrument}`;
     const mfTargetAfterPac = newTotalInvestedEur * (mfTargetPct / 100);
     const mfNeed = Math.max(0, mfTargetAfterPac - mfActualValueEur);
     const mfAlloc = Math.min(budgetEur, Math.max(500, roundToStep(mfNeed, 50)));

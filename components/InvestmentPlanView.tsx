@@ -315,6 +315,11 @@ function PlanContent({ data }: { data: EvaluatedInvestmentPlan }) {
     });
   }
 
+  const buildLabel =
+    managedFutures.target?.instrument ?? "Pilastro Difensivo";
+  const buildShortCode =
+    managedFutures.target?.matchTickers[0] ?? "Difesa";
+
   const mfBadge =
     managedFutures.status === "in_band"
       ? {
@@ -332,13 +337,12 @@ function PlanContent({ data }: { data: EvaluatedInvestmentPlan }) {
           ? {
               text: "Banda bassa",
               cls: "border-amber-500/30 bg-amber-500/10 text-amber-300",
-              advice: `Sotto il ${formatPercentPoints(managedFutures.bandMinSoftPct)}: valuta una tranche del PAC mensile o un acquisto semestrale sui Managed Futures.`,
+              advice: `Sotto il ${formatPercentPoints(managedFutures.bandMinSoftPct)}: valuta una tranche del PAC mensile o un acquisto semestrale su ${buildLabel}.`,
             }
           : {
               text: "Sopra banda",
               cls: "border-sky-500/30 bg-sky-500/10 text-sky-300",
-              advice:
-                "Ferma gli acquisti sui Managed Futures e lascia crescere il Core Globale.",
+              advice: `Ferma gli acquisti su ${buildLabel} e lascia crescere il Core Globale.`,
             };
 
   const cryptoBadge =
@@ -352,7 +356,7 @@ function PlanContent({ data }: { data: EvaluatedInvestmentPlan }) {
         ? {
             text: "Riduzione attivabile",
             cls: "border-accent/30 bg-accent/10 text-accent",
-            advice: `${cryptoRule.trimTargetLabel} è in positivo: puoi ridurre di ~${formatEur(cryptoRule.suggestedTrimEur)} e spostare su Core o Managed Futures.`,
+            advice: `${cryptoRule.trimTargetLabel} è in positivo: puoi ridurre di ~${formatEur(cryptoRule.suggestedTrimEur)} e spostare su Core o ${buildLabel}.`,
           }
         : {
             text: "In attesa (P/L negativo)",
@@ -497,7 +501,7 @@ function PlanContent({ data }: { data: EvaluatedInvestmentPlan }) {
             <div className="flex items-start justify-between gap-2">
               <div>
                 <p className="text-xs font-medium uppercase tracking-wide text-zinc-400">
-                  1 · Bande Managed Futures
+                  1 · Bande {buildLabel}
                 </p>
                 <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-zinc-100">
                   {formatPercentPoints(managedFutures.actualWeightPct)}
@@ -908,7 +912,7 @@ function PlanContent({ data }: { data: EvaluatedInvestmentPlan }) {
           {tranches.length > 0 && (
             <div className="mt-4 space-y-2">
               <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">
-                Fase 1 · Costruzione Managed Futures
+                Fase 1 · Costruzione {buildLabel}
               </p>
               {tranches.map((tranche) => {
                 const state = tranchesState[tranche.id];
@@ -945,7 +949,7 @@ function PlanContent({ data }: { data: EvaluatedInvestmentPlan }) {
                         </span>
                         <span className="font-mono text-xs tabular-nums text-zinc-300">
                           {tranche.managedFuturesEur > 0
-                            ? `MF ${formatEur(tranche.managedFuturesEur)}`
+                            ? `${buildShortCode} ${formatEur(tranche.managedFuturesEur)}`
                             : ""}
                           {tranche.managedFuturesEur > 0 &&
                           tranche.coreGlobalEur > 0
@@ -1073,7 +1077,7 @@ function PlanContent({ data }: { data: EvaluatedInvestmentPlan }) {
                     type="text"
                     value={reviewNote}
                     onChange={(e) => setReviewNote(e.target.value)}
-                    placeholder="Es. Eseguita tranche 1 MF 4.000 € su DBMFE..."
+                    placeholder={`Es. Eseguita tranche PAC su ${buildShortCode}...`}
                     className="min-w-0 flex-1 rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-accent focus:outline-none"
                   />
                   <button
@@ -1144,7 +1148,7 @@ function PlanContent({ data }: { data: EvaluatedInvestmentPlan }) {
             </span>
           </div>
           <p className="mt-0.5 text-xs text-zinc-400">
-            Verifiche prima di inserire l&apos;ordine Managed Futures.
+            Verifiche operative prima di eseguire gli ordini del piano.
           </p>
 
           <ul className="mt-4 space-y-2.5">
