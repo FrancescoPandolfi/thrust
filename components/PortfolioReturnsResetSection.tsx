@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useI18n } from "@/components/I18nProvider";
 import {
   resetAllPortfolioReturnsAction,
   resetPortfolioReturnsAction,
@@ -20,6 +21,7 @@ export function PortfolioReturnsResetSection({
   showResetAll = false,
 }: Props) {
   const router = useRouter();
+  const { t } = useI18n();
   const [confirmName, setConfirmName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -42,8 +44,11 @@ export function PortfolioReturnsResetSection({
     }
 
     setSuccess(
-      `Removed ${result.snapshotsDeleted} snapshots and ${result.flowsDeleted} capital flows.` +
-        (result.baselineCaptured ? " Today's baseline snapshot was captured." : ""),
+      t.settings.resetSuccess(
+        result.snapshotsDeleted,
+        result.flowsDeleted,
+        Boolean(result.baselineCaptured),
+      ),
     );
     setConfirmName("");
     setPending(false);
@@ -64,7 +69,11 @@ export function PortfolioReturnsResetSection({
     }
 
     setSuccess(
-      `Reset ${result.portfolios.length} portfolios (${result.totalSnapshots} snapshots, ${result.totalFlows} flows removed).`,
+      t.settings.resetAllSuccess(
+        result.portfolios.length,
+        result.totalSnapshots,
+        result.totalFlows,
+      ),
     );
     setPending(false);
     router.refresh();
@@ -76,17 +85,17 @@ export function PortfolioReturnsResetSection({
 
   return (
     <section className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-4">
-      <h2 className="text-sm font-semibold text-amber-200">Reset return history</h2>
+      <h2 className="text-sm font-semibold text-amber-200">
+        {t.settings.resetTitle}
+      </h2>
       <p className="mt-1 text-sm text-zinc-400">
-        Delete daily snapshots and capital flows for this portfolio. Positions and
-        cash stay unchanged. Use this after restructuring portfolios so returns
-        start clean. A baseline snapshot for today is captured automatically.
+        {t.settings.resetSubtitle}
       </p>
 
       <div className="mt-4 space-y-3">
         <label className="block space-y-1.5">
           <span className="text-xs font-medium uppercase tracking-wide text-zinc-400">
-            Type &ldquo;{portfolioName}&rdquo; to reset this portfolio
+            {t.settings.resetConfirmLabel(portfolioName)}
           </span>
           <input
             value={confirmName}
@@ -103,7 +112,7 @@ export function PortfolioReturnsResetSection({
           onClick={handleResetCurrent}
           className="cursor-pointer rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-2 text-sm font-medium text-amber-100 transition-colors hover:bg-amber-500/20 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {pending ? "Resetting…" : "Reset this portfolio"}
+          {pending ? t.settings.resetting : t.settings.resetThis}
         </button>
 
         {showResetAll && (
@@ -113,7 +122,7 @@ export function PortfolioReturnsResetSection({
             onClick={handleResetAll}
             className="ml-0 block cursor-pointer text-sm text-amber-200/80 underline-offset-2 hover:underline disabled:opacity-50 sm:ml-2 sm:inline"
           >
-            Reset all portfolios
+            {t.settings.resetAll}
           </button>
         )}
       </div>

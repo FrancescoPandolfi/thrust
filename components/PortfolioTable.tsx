@@ -1,14 +1,12 @@
 "use client";
 
 import { Fragment, useState } from "react";
+import { useI18n } from "@/components/I18nProvider";
 import { CATEGORY_COLORS } from "@/components/charts/chartTheme";
 import type { ComputedPosition } from "@/lib/calculations";
-import {
-  CATEGORY_LABELS,
-  CATEGORY_ORDER,
-  groupByCategory,
-} from "@/lib/calculations";
+import { CATEGORY_ORDER, groupByCategory } from "@/lib/calculations";
 import { formatEur, formatPct, formatPercentPoints } from "@/lib/format";
+import { getCategoryLabel } from "@/lib/i18n";
 import { PlusIcon } from "./icons/ActionIcons";
 import { PositionAddModal } from "./PositionAddModal";
 import { PositionDeleteConfirmModal } from "./PositionDeleteConfirmModal";
@@ -45,6 +43,7 @@ function summarizeGroup(items: ComputedPosition[]) {
 }
 
 export function PortfolioTable({ positions, totals, readOnly = false }: Props) {
+  const { locale, t } = useI18n();
   const [modal, setModal] = useState<ModalState>(null);
 
   const groups = groupByCategory(positions);
@@ -60,7 +59,9 @@ export function PortfolioTable({ positions, totals, readOnly = false }: Props) {
     <>
       <section className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900">
         <div className="flex items-center justify-between gap-3 border-b border-zinc-800 px-4 py-3">
-          <h2 className="text-sm font-medium text-zinc-200">Holdings</h2>
+          <h2 className="text-sm font-medium text-zinc-200">
+            {t.portfolio.holdings}
+          </h2>
           {!readOnly && (
             <button
               type="button"
@@ -68,29 +69,31 @@ export function PortfolioTable({ positions, totals, readOnly = false }: Props) {
               className="group inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-sm font-medium text-zinc-950 shadow-[0_0_0_0_rgb(223_255_0/0)] transition-[filter,box-shadow,transform] hover:brightness-95 hover:shadow-[0_0_20px_-4px_rgb(223_255_0/0.55)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
             >
               <PlusIcon className="h-4 w-4 transition-transform group-hover:rotate-90" />
-              Add position
+              {t.portfolio.addPosition}
             </button>
           )}
         </div>
 
         {positions.length === 0 ? (
           <p className="px-4 py-8 text-center text-sm text-zinc-500">
-            No positions yet.
+            {t.portfolio.noPositionsTable}
           </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[700px] text-sm">
               <thead>
                 <tr className="border-b border-zinc-800 text-left text-xs font-medium uppercase tracking-wide text-zinc-400">
-                  <th className="px-4 py-3">Instrument</th>
-                  <th className="px-4 py-3 text-right">Weight</th>
-                  <th className="px-4 py-3 text-right">Price / Shares</th>
-                  <th className="px-4 py-3 text-right">Cost</th>
-                  <th className="px-4 py-3 text-right">Value</th>
-                  <th className="px-4 py-3 text-right">P/L</th>
+                  <th className="px-4 py-3">{t.portfolio.instrument}</th>
+                  <th className="px-4 py-3 text-right">{t.portfolio.weight}</th>
+                  <th className="px-4 py-3 text-right">
+                    {t.portfolio.priceShares}
+                  </th>
+                  <th className="px-4 py-3 text-right">{t.portfolio.cost}</th>
+                  <th className="px-4 py-3 text-right">{t.portfolio.value}</th>
+                  <th className="px-4 py-3 text-right">{t.portfolio.pl}</th>
                   {!readOnly && (
                     <th className="px-4 py-3 text-right">
-                      <span className="sr-only">Actions</span>
+                      <span className="sr-only">{t.common.actions}</span>
                     </th>
                   )}
                 </tr>
@@ -115,7 +118,7 @@ export function PortfolioTable({ positions, totals, readOnly = false }: Props) {
                               className="h-2 w-2 rounded-full"
                               style={{ backgroundColor: CATEGORY_COLORS[cat] }}
                             />
-                            {CATEGORY_LABELS[cat]}
+                            {getCategoryLabel(cat, locale)}
                           </span>
                         </td>
                         <td className="px-4 py-2 text-right font-mono tabular-nums text-zinc-400">
@@ -156,7 +159,7 @@ export function PortfolioTable({ positions, totals, readOnly = false }: Props) {
 
                 <tr className="border-t border-zinc-700 bg-zinc-800/60 font-semibold">
                   <td colSpan={3} className="px-4 py-3 text-zinc-200">
-                    Total
+                    {t.common.total}
                   </td>
                   <td className="px-4 py-3 text-right font-mono tabular-nums whitespace-nowrap text-zinc-200">
                     {formatEur(totals.totalLoadEur)}

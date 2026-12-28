@@ -1,4 +1,13 @@
-import { formatDate, formatDateTime, formatEur, formatNumber, SHARES_DECIMALS } from "@/lib/format";
+"use client";
+
+import { useI18n } from "@/components/I18nProvider";
+import {
+  formatDate,
+  formatDateTime,
+  formatEur,
+  formatNumber,
+  SHARES_DECIMALS,
+} from "@/lib/format";
 import type { CapitalFlowRow } from "@/lib/capital-flows";
 
 type Props = {
@@ -6,11 +15,12 @@ type Props = {
 };
 
 export function CapitalFlowsTable({ rows }: Props) {
+  const { t } = useI18n();
+
   if (rows.length === 0) {
     return (
       <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-8 text-center text-sm text-zinc-400">
-        No capital flows yet. Flows are recorded when you buy or sell via the
-        position editor.
+        {t.charts.noFlows}
       </div>
     );
   }
@@ -21,11 +31,13 @@ export function CapitalFlowsTable({ rows }: Props) {
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-zinc-800 text-left text-xs uppercase tracking-wide text-zinc-400">
-              <th className="px-4 py-3">Date</th>
-              <th className="px-4 py-3">Title</th>
-              <th className="px-4 py-3 text-right">Shares</th>
-              <th className="px-4 py-3 text-right">Amount</th>
-              <th className="hidden px-4 py-3 text-right sm:table-cell">Time</th>
+              <th className="px-4 py-3">{t.settings.flowDate}</th>
+              <th className="px-4 py-3">{t.settings.flowTitle}</th>
+              <th className="px-4 py-3 text-right">{t.settings.flowShares}</th>
+              <th className="px-4 py-3 text-right">{t.settings.flowAmount}</th>
+              <th className="hidden px-4 py-3 text-right sm:table-cell">
+                {t.settings.flowTime}
+              </th>
             </tr>
           </thead>
           <tbody>

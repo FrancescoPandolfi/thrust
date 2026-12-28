@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { GrowthReport } from "@/components/GrowthReport";
+import { useI18n } from "@/components/I18nProvider";
 import { ReturnsTable } from "@/components/ReturnsTable";
 import { ReturnsBarChart } from "@/components/charts/ReturnsBarChart";
 import { ChevronRightIcon } from "@/components/icons/ActionIcons";
@@ -28,13 +29,6 @@ import type {
 
 type Period = "daily" | "weekly" | "monthly" | "yearly";
 
-const PERIODS: { id: Period; label: string }[] = [
-  { id: "daily", label: "Daily" },
-  { id: "weekly", label: "Weekly" },
-  { id: "monthly", label: "Monthly" },
-  { id: "yearly", label: "Yearly" },
-];
-
 type Props = {
   summaries: CurrentPeriodSummaries;
   todayInProgress: boolean;
@@ -51,11 +45,13 @@ function PeriodStat({
   label,
   metric,
   live = false,
+  liveTitle,
   adaptivePct = false,
 }: {
   label: string;
   metric: PeriodMetric;
   live?: boolean;
+  liveTitle?: string;
   adaptivePct?: boolean;
 }) {
   const positive = (metric.returnEur ?? 0) >= 0;
@@ -75,7 +71,7 @@ function PeriodStat({
         {live && (
           <span
             className="h-1.5 w-1.5 rounded-full bg-accent"
-            title="Day in progress"
+            title={liveTitle}
           />
         )}
       </div>
@@ -109,8 +105,16 @@ export function EarningsSection({
   growth,
   rangeLabel,
 }: Props) {
+  const { t } = useI18n();
   const [period, setPeriod] = useState<Period>("monthly");
   const [showTable, setShowTable] = useState(false);
+
+  const periods: { id: Period; label: string }[] = [
+    { id: "daily", label: t.earnings.daily },
+    { id: "weekly", label: t.earnings.weekly },
+    { id: "monthly", label: t.earnings.monthly },
+    { id: "yearly", label: t.earnings.yearly },
+  ];
 
   const dailyChartData = useMemo(
     () =>
@@ -162,7 +166,7 @@ export function EarningsSection({
 
   const periodSwitcher = (
     <div className="flex shrink-0 gap-0.5 rounded-md border border-zinc-800 bg-zinc-950 p-1">
-      {PERIODS.map((item) => (
+      {periods.map((item) => (
         <button
           key={item.id}
           type="button"
@@ -194,14 +198,15 @@ export function EarningsSection({
     <section className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900">
       <div className="grid grid-cols-2 gap-4 border-b border-zinc-800 p-5 sm:grid-cols-4">
         <PeriodStat
-          label="Today"
+          label={t.earnings.today}
           metric={summaries.today}
           live={todayInProgress}
+          liveTitle={t.earnings.dayInProgress}
           adaptivePct
         />
-        <PeriodStat label="This week" metric={summaries.week} />
-        <PeriodStat label="This month" metric={summaries.month} />
-        <PeriodStat label="This year" metric={summaries.year} />
+        <PeriodStat label={t.earnings.thisWeek} metric={summaries.week} />
+        <PeriodStat label={t.earnings.thisMonth} metric={summaries.month} />
+        <PeriodStat label={t.earnings.thisYear} metric={summaries.year} />
       </div>
 
       {(() => {
@@ -211,7 +216,7 @@ export function EarningsSection({
               <ReturnsBarChart
                 data={dailyChartData}
                 indexKey="date"
-                title="Daily earnings"
+                title={t.earnings.dailyEarnings}
                 headerLeft={periodSwitcher}
                 defaultUnit="eur"
                 embedded
@@ -222,7 +227,7 @@ export function EarningsSection({
               <ReturnsBarChart
                 data={weeklyChartData}
                 indexKey="week"
-                title="Weekly earnings"
+                title={t.earnings.weeklyEarnings}
                 headerLeft={periodSwitcher}
                 defaultUnit="eur"
                 embedded
@@ -233,7 +238,7 @@ export function EarningsSection({
               <ReturnsBarChart
                 data={monthlyChartData}
                 indexKey="month"
-                title="Monthly earnings"
+                title={t.earnings.monthlyEarnings}
                 headerLeft={periodSwitcher}
                 defaultUnit="eur"
                 embedded
@@ -244,7 +249,7 @@ export function EarningsSection({
               <ReturnsBarChart
                 data={yearlyChartData}
                 indexKey="year"
-                title="Yearly earnings"
+                title={t.earnings.yearlyEarnings}
                 headerLeft={periodSwitcher}
                 defaultUnit="eur"
                 embedded
@@ -260,7 +265,7 @@ export function EarningsSection({
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-zinc-800 px-4 py-2.5 text-xs">
         <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-zinc-400">
           <span>
-            Max drawdown{" "}
+            {t.earnings.maxDrawdown}{" "}
             <span
               className={`font-mono tabular-nums ${
                 hasDrawdown ? "text-rose-400" : "text-zinc-200"
@@ -273,7 +278,7 @@ export function EarningsSection({
           </span>
 
           <span>
-            Win rate{" "}
+            {t.earnings.winRate}{" "}
             <span className="font-mono tabular-nums text-zinc-200">
               {analytics.winRatePct != null
                 ? formatPercentPoints(analytics.winRatePct, 0)
@@ -288,7 +293,7 @@ export function EarningsSection({
 
           {analytics.bestDay && analytics.worstDay && (
             <span>
-              Best / Worst{" "}
+              {t.earnings.bestWorst}{" "}
               <span className="font-mono tabular-nums text-emerald-400">
                 {analytics.bestDay.returnPct >= 0 ? "+" : ""}
                 {formatPct(analytics.bestDay.returnPct)}
@@ -314,7 +319,9 @@ export function EarningsSection({
                 showTable ? "rotate-90" : ""
               }`}
             />
-            {showTable ? "Hide table" : `Show table (${rangeLabel})`}
+            {showTable
+              ? t.earnings.hideTable
+              : t.earnings.showTable(rangeLabel)}
           </button>
         )}
       </div>

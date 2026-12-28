@@ -11,6 +11,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { useI18n } from "@/components/I18nProvider";
 import {
   CHART_ACCENT,
   CHART_AXIS,
@@ -57,18 +58,6 @@ type Props = {
   rangeLabel: string;
 };
 
-const CHART_MODES: { id: ChartMode; label: string }[] = [
-  { id: "total", label: "Net worth" },
-  { id: "stacked", label: "Stacked" },
-  { id: "return", label: "Return %" },
-];
-
-const Y_SCALE_MODES = [
-  { id: "full" as const, label: "Full", title: "Axis from zero" },
-  { id: "fit" as const, label: "Auto", title: "Fit data range" },
-  { id: "zoom" as const, label: "Zoom", title: "Tight zoom on variations" },
-] as const;
-
 function paddedValueDomain(
   values: number[],
   paddingRatio: number,
@@ -110,10 +99,12 @@ function NetWorthTooltip({
   active,
   payload,
   includes,
+  labels,
 }: {
   active?: boolean;
   payload?: { payload: ChartRow }[];
   includes: NetWorthIncludes;
+  labels: { portfolio: string; liquidity: string; realEstate: string };
 }) {
   if (!active || !payload?.length) return null;
   const row = payload[0].payload;
@@ -121,17 +112,23 @@ function NetWorthTooltip({
 
   const items = [
     {
-      label: "Portfolio",
+      label: labels.portfolio,
       value: row.positionsEur,
       color: NET_WORTH_COLORS.portfolio,
     },
     ...(includes.cash
-      ? [{ label: "Cash", value: row.cashEur, color: NET_WORTH_COLORS.cash }]
+      ? [
+          {
+            label: labels.liquidity,
+            value: row.cashEur,
+            color: NET_WORTH_COLORS.cash,
+          },
+        ]
       : []),
     ...(includes.realEstate
       ? [
           {
-            label: "Real Estate",
+            label: labels.realEstate,
             value: row.realEstateEur,
             color: NET_WORTH_COLORS.realEstate,
           },
@@ -179,9 +176,11 @@ function NetWorthTooltip({
 function ReturnTooltip({
   active,
   payload,
+  dayLabel,
 }: {
   active?: boolean;
   payload?: { payload: PerformancePoint }[];
+  dayLabel: string;
 }) {
   if (!active || !payload?.length) return null;
   const row = payload[0].payload;
@@ -200,7 +199,7 @@ function ReturnTooltip({
         {formatPct(row.cumulativePct)}
       </p>
       <div className="mt-1.5 flex items-center justify-between gap-4 border-t border-zinc-800 pt-1.5">
-        <span className="text-zinc-400">Day</span>
+        <span className="text-zinc-400">{dayLabel}</span>
         <span
           className={`font-mono tabular-nums ${
             dayPos ? "text-emerald-400" : "text-rose-400"
@@ -222,8 +221,21 @@ export function NetWorthHistoryChart({
   includes,
   rangeLabel,
 }: Props) {
+  const { t } = useI18n();
   const [mode, setMode] = useState<ChartMode>("total");
   const [scaleMode, setScaleMode] = useState<YScaleMode>("fit");
+
+  const chartModes: { id: ChartMode; label: string }[] = [
+    { id: "total", label: t.charts.modeNetWorth },
+    { id: "stacked", label: t.charts.modeStacked },
+    { id: "return", label: t.charts.modeReturn },
+  ];
+
+  const yScaleModes = [
+    { id: "full" as const, label: t.charts.scaleFull, title: t.charts.scaleFullTitle },
+    { id: "fit" as const, label: t.charts.scaleFit, title: t.charts.scaleFitTitle },
+    { id: "zoom" as const, label: t.charts.scaleZoom, title: t.charts.scaleZoomTitle },
+  ];
 
   const hasNetWorth = points.length > 0;
   const hasReturns = returnSeries.length > 0;
@@ -231,9 +243,11 @@ export function NetWorthHistoryChart({
   if (!hasNetWorth && !hasReturns) {
     return (
       <section className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
-        <h2 className="text-sm font-medium text-zinc-100">Growth over time</h2>
+        <h2 className="text-sm font-medium text-zinc-100">
+          {t.charts.growthOverTime}
+        </h2>
         <p className="mt-4 py-8 text-center text-sm text-zinc-400">
-          No history yet. Snapshots are captured daily at midnight (Europe/Rome).
+          {t.charts.noHistory}
         </p>
       </section>
     );
@@ -283,7 +297,7 @@ export function NetWorthHistoryChart({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-sm font-medium text-zinc-100">
-            Growth over time
+            {t.charts.growthOverTime}
           </h2>
           {effectiveMode === "return" && hasReturns ? (
             <p className="mt-0.5 text-xs text-zinc-400">
@@ -301,7 +315,7 @@ export function NetWorthHistoryChart({
                   {formatEur(totalMarketEur)})
                 </span>
               )}{" "}
-              · investments TWR ({rangeLabel})
+              {t.charts.investmentsTwr(rangeLabel)}
             </p>
           ) : (
             data.length > 1 && (
@@ -317,7 +331,7 @@ export function NetWorthHistoryChart({
                     ? ` (${nwPositive ? "+" : ""}${formatPct(nwDeltaPct)})`
                     : ""}
                 </span>{" "}
-                since {first.label} ({rangeLabel})
+                {t.charts.sinceDate(first.label, rangeLabel)}
               </p>
             )
           )}
@@ -325,7 +339,7 @@ export function NetWorthHistoryChart({
 
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex shrink-0 gap-0.5 rounded-md border border-zinc-800 bg-zinc-950 p-1">
-            {CHART_MODES.map((item) => {
+            {chartModes.map((item) => {
               const disabled =
                 (item.id === "return" && !hasReturns) ||
                 (item.id !== "return" && !hasNetWorth);
@@ -350,7 +364,7 @@ export function NetWorthHistoryChart({
 
           {effectiveMode === "total" && (
             <div className="flex shrink-0 gap-0.5 rounded-md border border-zinc-800 bg-zinc-950 p-1">
-              {Y_SCALE_MODES.map((scale) => (
+              {yScaleModes.map((scale) => (
                 <button
                   key={scale.id}
                   type="button"
@@ -409,7 +423,7 @@ export function NetWorthHistoryChart({
               />
               <ReferenceLine y={0} stroke={CHART_GRID} strokeDasharray="3 3" />
               <Tooltip
-                content={<ReturnTooltip />}
+                content={<ReturnTooltip dayLabel={t.charts.day} />}
                 cursor={chartTooltipCursor}
                 wrapperStyle={chartTooltipWrapperStyle}
                 contentStyle={chartTooltipContentStyle}
@@ -518,7 +532,16 @@ export function NetWorthHistoryChart({
                 tickFormatter={formatEurAxis}
               />
               <Tooltip
-                content={<NetWorthTooltip includes={includes} />}
+                content={
+                  <NetWorthTooltip
+                    includes={includes}
+                    labels={{
+                      portfolio: t.netWorth.portfolio,
+                      liquidity: t.netWorth.liquidity,
+                      realEstate: t.netWorth.realEstate,
+                    }}
+                  />
+                }
                 cursor={chartTooltipCursor}
                 wrapperStyle={chartTooltipWrapperStyle}
                 contentStyle={chartTooltipContentStyle}

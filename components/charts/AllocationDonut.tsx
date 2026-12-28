@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/components/I18nProvider";
 import { formatEur, formatPercentPoints } from "@/lib/format";
 import {
   Cell,
@@ -39,10 +40,13 @@ function AllocationTooltip({
 }
 
 export function AllocationDonut({ data, compact = false, embedded = false }: Props) {
+  const { t } = useI18n();
   if (data.length === 0) {
     if (embedded) {
       return (
-        <p className="py-6 text-center text-sm text-zinc-400">No data yet</p>
+        <p className="py-6 text-center text-sm text-zinc-400">
+          {t.common.noDataYet}
+        </p>
       );
     }
 
@@ -59,10 +63,10 @@ export function AllocationDonut({ data, compact = false, embedded = false }: Pro
               : "text-sm font-medium text-zinc-100"
           }
         >
-          Allocation by category
+          {t.portfolio.allocationByCategory}
         </h2>
         <p className={`text-sm text-zinc-400 ${compact ? "mt-auto py-6 text-center" : "mt-4"}`}>
-          No data yet
+          {t.common.noDataYet}
         </p>
       </div>
     );
@@ -128,7 +132,7 @@ export function AllocationDonut({ data, compact = false, embedded = false }: Pro
     return (
       <div className="flex h-full flex-col rounded-xl border border-zinc-800 bg-zinc-900 p-4">
         <h2 className="text-xs font-medium uppercase tracking-wide text-zinc-400">
-          Allocation by category
+          {t.portfolio.allocationByCategory}
         </h2>
         <div className="mt-3">{content}</div>
       </div>
@@ -137,7 +141,9 @@ export function AllocationDonut({ data, compact = false, embedded = false }: Pro
 
   return (
     <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
-      <h2 className="text-sm font-medium text-zinc-100">Allocation by category</h2>
+      <h2 className="text-sm font-medium text-zinc-100">
+        {t.portfolio.allocationByCategory}
+      </h2>
       <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-center">
         <div className="mx-auto h-44 w-44 shrink-0 sm:mx-0">
           <ResponsiveContainer width="100%" height="100%">

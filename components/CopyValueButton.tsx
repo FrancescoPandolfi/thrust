@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useI18n } from "@/components/I18nProvider";
 import { formatStoredNumeric } from "@/lib/format";
 import { CheckIcon, CopyIcon } from "./icons/ActionIcons";
 
@@ -17,6 +18,7 @@ export function CopyValueButton({
   label,
   disabled = false,
 }: Props) {
+  const { t } = useI18n();
   const [copied, setCopied] = useState(false);
 
   async function handleCopy() {
@@ -36,7 +38,7 @@ export function CopyValueButton({
       disabled={disabled}
       onClick={handleCopy}
       aria-label={label}
-      title={copied ? "Copied" : label}
+      title={copied ? t.common.copied : label}
       className="inline-flex cursor-pointer items-center rounded p-0.5 text-zinc-500 transition-colors hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 disabled:cursor-not-allowed disabled:opacity-50"
     >
       {copied ? (

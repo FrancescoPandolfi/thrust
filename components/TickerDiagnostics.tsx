@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useI18n } from "@/components/I18nProvider";
 import { formatEur, formatNumber, formatDateTime } from "@/lib/format";
 
 type QuoteSnapshot = {
@@ -42,24 +43,28 @@ type Props = {
   canRefreshPrices?: boolean;
 };
 
-function statusBadge(ok: boolean, stale?: boolean) {
+function statusBadge(
+  ok: boolean,
+  stale: boolean | undefined,
+  labels: { ok: string; stale: string; missing: string },
+) {
   if (ok && !stale) {
     return (
       <span className="rounded bg-emerald-900/50 px-2 py-0.5 text-xs text-emerald-400">
-        OK
+        {labels.ok}
       </span>
     );
   }
   if (ok && stale) {
     return (
       <span className="rounded bg-amber-900/50 px-2 py-0.5 text-xs text-amber-400">
-        Stale
+        {labels.stale}
       </span>
     );
   }
   return (
     <span className="rounded bg-rose-900/50 px-2 py-0.5 text-xs text-rose-400">
-      Missing
+      {labels.missing}
     </span>
   );
 }
@@ -69,6 +74,7 @@ export function TickerDiagnostics({
   readOnly = false,
   canRefreshPrices = !readOnly,
 }: Props) {
+  const { t } = useI18n();
   const [rows, setRows] = useState(initial);
   const [loadingId, setLoadingId] = useState<string | null>(null);
   const positionsKey = initial.map((p) => p.id).join(",");
@@ -155,39 +161,49 @@ export function TickerDiagnostics({
     <div className="space-y-8">
       <section className="grid gap-4 sm:grid-cols-3">
         <div className="rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3">
-          <p className="text-xs uppercase tracking-wide text-zinc-500">Fresh</p>
+          <p className="text-xs uppercase tracking-wide text-zinc-500">
+            {t.quotes.fresh}
+          </p>
           <p className="mt-1 text-2xl font-semibold text-emerald-400">{okCount}</p>
         </div>
         <div className="rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3">
-          <p className="text-xs uppercase tracking-wide text-zinc-500">Stale</p>
+          <p className="text-xs uppercase tracking-wide text-zinc-500">
+            {t.quotes.stale}
+          </p>
           <p className="mt-1 text-2xl font-semibold text-amber-400">{staleCount}</p>
         </div>
         <div className="rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3">
-          <p className="text-xs uppercase tracking-wide text-zinc-500">Missing</p>
+          <p className="text-xs uppercase tracking-wide text-zinc-500">
+            {t.quotes.missing}
+          </p>
           <p className="mt-1 text-2xl font-semibold text-rose-400">{missingCount}</p>
         </div>
       </section>
 
       {canRefreshPrices && (
         <section className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
-          <h2 className="text-sm font-semibold text-zinc-200">Test an instrument</h2>
+          <h2 className="text-sm font-semibold text-zinc-200">
+            {t.quotes.testTitle}
+          </h2>
           <p className="mt-1 text-sm text-zinc-400">
-            Enter ISIN + Yahoo symbol for ETFs (e.g.{" "}
+            {t.quotes.testHintPrefix}
             <code className="text-zinc-300">IE00BKM4GZ66</code> +{" "}
-            <code className="text-zinc-300">EMIM.AS</code>) or symbol for crypto (
-            <code className="text-zinc-300">BTC</code>).
+            <code className="text-zinc-300">EMIM.AS</code>)
+            {t.quotes.testHintMid}
+            <code className="text-zinc-300">BTC</code>
+            {t.quotes.testHintSuffix}
           </p>
           <form onSubmit={testCustomInstrument} className="mt-4 flex flex-wrap gap-3">
             <input
               value={isinInput}
               onChange={(e) => setIsinInput(e.target.value)}
-              placeholder="ISIN"
+              placeholder={t.quotes.isin}
               className="min-w-[160px] flex-1 rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 font-mono text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-accent focus:outline-none"
             />
             <input
               value={symbolInput}
               onChange={(e) => setSymbolInput(e.target.value)}
-              placeholder="Yahoo symbol / crypto symbol"
+              placeholder={t.quotes.symbolPlaceholder}
               className="min-w-[160px] flex-1 rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 font-mono text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-accent focus:outline-none"
             />
             <button
@@ -195,7 +211,7 @@ export function TickerDiagnostics({
               disabled={customLoading || (!isinInput.trim() && !symbolInput.trim())}
               className="btn-primary rounded-lg px-4 py-2 text-sm"
             >
-              {customLoading ? "Fetching…" : "Fetch live"}
+              {customLoading ? t.quotes.fetching : t.quotes.fetchLive}
             </button>
           </form>
 
@@ -208,12 +224,12 @@ export function TickerDiagnostics({
               }`}
             >
               <p>
-                <span className="text-zinc-400">Instrument:</span>{" "}
+                <span className="text-zinc-400">{t.quotes.instrument}</span>{" "}
                 <span className="font-mono">{customResult.label ?? "—"}</span>
               </p>
               {customResult.provider && (
                 <p>
-                  <span className="text-zinc-400">Provider:</span>{" "}
+                  <span className="text-zinc-400">{t.quotes.provider}</span>{" "}
                   {customResult.provider}
                 </p>
               )}
@@ -224,7 +240,8 @@ export function TickerDiagnostics({
                   </p>
                   {customResult.quote.currency !== "EUR" && (
                     <p className="text-xs text-zinc-400">
-                      Source: {formatNumber(customResult.quote.price, 4)}{" "}
+                      {t.quotes.source}{" "}
+                      {formatNumber(customResult.quote.price, 4)}{" "}
                       {customResult.quote.currency}
                     </p>
                   )}
@@ -233,7 +250,9 @@ export function TickerDiagnostics({
                   </p>
                 </>
               ) : (
-                <p className="mt-2">{customResult.error ?? "No quote returned"}</p>
+                <p className="mt-2">
+                  {customResult.error ?? t.quotes.noQuoteReturned}
+                </p>
               )}
             </div>
           )}
@@ -242,24 +261,26 @@ export function TickerDiagnostics({
 
       <section className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900">
         <div className="border-b border-zinc-800 px-4 py-3">
-          <h2 className="text-sm font-semibold text-zinc-200">Portfolio instruments</h2>
+          <h2 className="text-sm font-semibold text-zinc-200">
+            {t.quotes.portfolioInstruments}
+          </h2>
           <p className="mt-1 text-xs text-zinc-500">
             {canRefreshPrices
-              ? 'Cached prices from DB. Use "Fetch live" to hit Yahoo Finance / CoinGecko / Frankfurter for a single instrument.'
-              : "Cached prices from the database."}
+              ? t.quotes.cachedHintAdmin
+              : t.quotes.cachedHintViewer}
           </p>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[780px] text-sm">
             <thead>
               <tr className="border-b border-zinc-800 text-left text-xs font-medium uppercase tracking-wide text-zinc-400">
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3">Title</th>
-                <th className="px-4 py-3">ISIN</th>
-                <th className="px-4 py-3">Symbol</th>
-                <th className="px-4 py-3">Provider</th>
-                <th className="px-4 py-3 text-right">Price (EUR)</th>
-                <th className="px-4 py-3">Fetched</th>
+                <th className="px-4 py-3">{t.quotes.status}</th>
+                <th className="px-4 py-3">{t.quotes.title}</th>
+                <th className="px-4 py-3">{t.quotes.isin}</th>
+                <th className="px-4 py-3">{t.quotes.symbol}</th>
+                <th className="px-4 py-3">{t.quotes.providerCol}</th>
+                <th className="px-4 py-3 text-right">{t.quotes.priceEur}</th>
+                <th className="px-4 py-3">{t.quotes.fetched}</th>
                 {canRefreshPrices && <th className="px-4 py-3" />}
               </tr>
             </thead>
@@ -270,7 +291,11 @@ export function TickerDiagnostics({
                   className="border-b border-zinc-800/60 even:bg-zinc-900/50"
                 >
                   <td className="px-4 py-2.5">
-                    {statusBadge(row.ok, row.quote?.stale)}
+                    {statusBadge(row.ok, row.quote?.stale, {
+                      ok: t.quotes.ok,
+                      stale: t.quotes.stale,
+                      missing: t.quotes.missing,
+                    })}
                   </td>
                   <td className="px-4 py-2.5 text-zinc-200">{row.title}</td>
                   <td className="px-4 py-2.5 font-mono text-xs text-zinc-300">
@@ -300,7 +325,7 @@ export function TickerDiagnostics({
                         disabled={loadingId === row.id}
                         className="btn-primary rounded-md px-2.5 py-1 text-xs"
                       >
-                        {loadingId === row.id ? "…" : "Fetch live"}
+                        {loadingId === row.id ? "…" : t.quotes.fetchLive}
                       </button>
                     </td>
                   )}

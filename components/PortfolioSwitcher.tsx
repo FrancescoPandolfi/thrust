@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
+import { useI18n } from "@/components/I18nProvider";
 import {
   CheckIcon,
   ChevronDownIcon,
@@ -22,6 +23,7 @@ type Props = {
 
 export function PortfolioSwitcher({ portfolios, context }: Props) {
   const router = useRouter();
+  const { t } = useI18n();
   const [pending, startTransition] = useTransition();
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(false);
@@ -81,9 +83,9 @@ export function PortfolioSwitcher({ portfolios, context }: Props) {
 
   const activeLabel = isAggregate
     ? isAllCombined
-      ? "All portfolios"
-      : `Combined (${context.aggregatePortfolioIds.length})`
-    : (context?.name ?? "Portfolio");
+      ? t.switcher.allPortfolios
+      : t.switcher.combinedCount(context.aggregatePortfolioIds.length)
+    : (context?.name ?? t.nav.portfolio);
 
   function refresh() {
     startTransition(() => {
@@ -235,7 +237,7 @@ export function PortfolioSwitcher({ portfolios, context }: Props) {
                       isAllCombined ? "text-accent" : "text-zinc-400"
                     }`}
                   />
-                  <span className="truncate">All portfolios</span>
+                  <span className="truncate">{t.switcher.allPortfolios}</span>
                 </span>
                 <span className="flex shrink-0 items-center gap-1.5">
                   <span className="font-mono text-[11px] text-zinc-500">
@@ -254,10 +256,10 @@ export function PortfolioSwitcher({ portfolios, context }: Props) {
                   }}
                   className="mt-0.5 flex w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs text-zinc-400 transition-colors hover:bg-zinc-800/50 hover:text-zinc-200"
                 >
-                  <span>Custom combination…</span>
+                  <span>{t.switcher.customCombination}</span>
                   {isAggregate && !isAllCombined && (
                     <span className="font-mono text-[11px] text-accent">
-                      {context.aggregatePortfolioIds.length} active
+                      {t.switcher.activeCount(context.aggregatePortfolioIds.length)}
                     </span>
                   )}
                 </button>
@@ -287,7 +289,7 @@ export function PortfolioSwitcher({ portfolios, context }: Props) {
                     onClick={() => void handleCombineIds([...selectedAggregate])}
                     className="btn-primary w-full rounded-md px-2.5 py-1.5 text-xs"
                   >
-                    Combine ({selectedAggregate.size})
+                    {t.switcher.combineCount(selectedAggregate.size)}
                   </button>
                 </div>
               )}
@@ -329,7 +331,7 @@ export function PortfolioSwitcher({ portfolios, context }: Props) {
                   <span className="flex shrink-0 items-center gap-1.5">
                     {portfolio.role === "viewer" && (
                       <span className="text-[10px] uppercase tracking-wide text-zinc-500">
-                        View
+                        {t.roles.viewShort}
                       </span>
                     )}
                     {isActiveSingle && <CheckIcon className="h-4 w-4" />}
@@ -352,14 +354,14 @@ export function PortfolioSwitcher({ portfolios, context }: Props) {
               className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-zinc-400 transition-colors hover:bg-zinc-800/60 hover:text-zinc-200"
             >
               <PlusIcon className="h-3.5 w-3.5" />
-              New portfolio
+              {t.switcher.newPortfolio}
             </button>
           ) : (
             <form onSubmit={handleCreate} className="space-y-2 p-1.5">
               <input
                 value={createName}
                 onChange={(e) => setCreateName(e.target.value)}
-                placeholder="Portfolio name"
+                placeholder={t.switcher.portfolioNamePlaceholder}
                 autoFocus
                 required
                 className="w-full rounded-md border border-zinc-700 bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-accent focus:outline-none"
@@ -370,7 +372,7 @@ export function PortfolioSwitcher({ portfolios, context }: Props) {
                   disabled={isLoading}
                   className="btn-primary flex-1 rounded-md px-2.5 py-1.5 text-xs"
                 >
-                  Create
+                  {t.common.create}
                 </button>
                 <button
                   type="button"
@@ -381,7 +383,7 @@ export function PortfolioSwitcher({ portfolios, context }: Props) {
                   }}
                   className="cursor-pointer rounded-md border border-zinc-700 px-2.5 py-1.5 text-xs text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200"
                 >
-                  Cancel
+                  {t.common.cancel}
                 </button>
               </div>
             </form>

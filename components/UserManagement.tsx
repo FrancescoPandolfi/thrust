@@ -1,28 +1,17 @@
 "use client";
 
 import { useState } from "react";
+import { useI18n } from "@/components/I18nProvider";
 import { createUserAction, type UserListItem } from "@/lib/actions/users";
 import { formatDateTime } from "@/lib/format";
-import type { UserRole } from "@/lib/schema";
+import { getUserRoleLabel } from "@/lib/i18n";
 
 type Props = {
   initialUsers: UserListItem[];
 };
 
-function roleLabel(role: UserRole): string {
-  switch (role) {
-    case "admin":
-      return "Admin";
-    case "viewer":
-      return "Viewer";
-    default: {
-      const _exhaustive: never = role;
-      return _exhaustive;
-    }
-  }
-}
-
 export function UserManagement({ initialUsers }: Props) {
+  const { locale, t } = useI18n();
   const [users, setUsers] = useState(initialUsers);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -45,7 +34,7 @@ export function UserManagement({ initialUsers }: Props) {
     }
 
     setUsers((prev) => [...prev, result.user]);
-    setSuccess(`User ${result.user.email} created.`);
+    setSuccess(t.settings.userCreated(result.user.email));
     form.reset();
     setPending(false);
   }
@@ -53,16 +42,18 @@ export function UserManagement({ initialUsers }: Props) {
   return (
     <div className="space-y-8">
       <section className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
-        <h2 className="text-sm font-semibold text-zinc-200">Create user</h2>
+        <h2 className="text-sm font-semibold text-zinc-200">
+          {t.settings.createUserTitle}
+        </h2>
         <p className="mt-1 text-sm text-zinc-400">
-          Add a read-only viewer account for analysts, or another admin.
+          {t.settings.createUserSubtitle}
         </p>
 
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block space-y-1.5">
               <span className="text-xs font-medium uppercase tracking-wide text-zinc-400">
-                Email
+                {t.settings.email}
               </span>
               <input
                 name="email"
@@ -74,7 +65,7 @@ export function UserManagement({ initialUsers }: Props) {
             </label>
             <label className="block space-y-1.5">
               <span className="text-xs font-medium uppercase tracking-wide text-zinc-400">
-                Name (optional)
+                {t.settings.nameOptional}
               </span>
               <input
                 name="name"
@@ -85,7 +76,7 @@ export function UserManagement({ initialUsers }: Props) {
             </label>
             <label className="block space-y-1.5">
               <span className="text-xs font-medium uppercase tracking-wide text-zinc-400">
-                Password
+                {t.settings.password}
               </span>
               <input
                 name="password"
@@ -98,15 +89,15 @@ export function UserManagement({ initialUsers }: Props) {
             </label>
             <label className="block space-y-1.5">
               <span className="text-xs font-medium uppercase tracking-wide text-zinc-400">
-                Role
+                {t.settings.role}
               </span>
               <select
                 name="role"
                 defaultValue="viewer"
                 className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 focus:border-accent focus:outline-none"
               >
-                <option value="viewer">Viewer (read-only)</option>
-                <option value="admin">Admin</option>
+                <option value="viewer">{t.roles.viewerReadOnly}</option>
+                <option value="admin">{t.roles.admin}</option>
               </select>
             </label>
           </div>
@@ -127,23 +118,25 @@ export function UserManagement({ initialUsers }: Props) {
             disabled={pending}
             className="btn-primary rounded-lg px-4 py-2 text-sm disabled:opacity-60"
           >
-            {pending ? "Creating…" : "Create user"}
+            {pending ? t.common.creating : t.settings.createUserButton}
           </button>
         </form>
       </section>
 
       <section className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900">
         <div className="border-b border-zinc-800 px-4 py-3">
-          <h2 className="text-sm font-semibold text-zinc-200">Users</h2>
+          <h2 className="text-sm font-semibold text-zinc-200">
+            {t.settings.usersTitle}
+          </h2>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[640px] text-sm">
             <thead>
               <tr className="border-b border-zinc-800 text-left text-xs font-medium uppercase tracking-wide text-zinc-400">
-                <th className="px-4 py-3">Email</th>
-                <th className="px-4 py-3">Name</th>
-                <th className="px-4 py-3">Role</th>
-                <th className="px-4 py-3">Created</th>
+                <th className="px-4 py-3">{t.settings.email}</th>
+                <th className="px-4 py-3">{t.settings.nameLabel}</th>
+                <th className="px-4 py-3">{t.settings.role}</th>
+                <th className="px-4 py-3">{t.settings.created}</th>
               </tr>
             </thead>
             <tbody>
@@ -162,7 +155,7 @@ export function UserManagement({ initialUsers }: Props) {
                           : "bg-zinc-800 text-zinc-300"
                       }`}
                     >
-                      {roleLabel(user.role)}
+                      {getUserRoleLabel(user.role, locale)}
                     </span>
                   </td>
                   <td className="px-4 py-2.5 text-xs text-zinc-500">

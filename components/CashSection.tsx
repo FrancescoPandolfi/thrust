@@ -1,9 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import { useI18n } from "@/components/I18nProvider";
 import { NET_WORTH_COLORS } from "@/components/charts/chartTheme";
-import { formatEur, formatPercentPoints } from "@/lib/format";
-import type { CashBalance } from "@/lib/schema";
+import { formatEur, formatNumber, formatPercentPoints } from "@/lib/format";
+import { getCashKindLabel } from "@/lib/i18n";
+import type { CashBalance, CashKind } from "@/lib/schema";
 import { CashBalanceModal } from "./CashBalanceModal";
 import { CashDeleteConfirmModal } from "./CashDeleteConfirmModal";
 import { DeleteIconButton, EditIconButton } from "./icons/ActionButtons";
@@ -23,6 +25,13 @@ type ModalState =
   | { mode: "delete"; balance: CashBalance }
   | null;
 
+const KIND_BADGE_CLASSES: Record<CashKind, string> = {
+  checking: "border-zinc-700 bg-zinc-800/80 text-zinc-300",
+  deposit: "border-emerald-500/30 bg-emerald-500/10 text-emerald-300",
+  emergency: "border-sky-500/30 bg-sky-500/10 text-sky-300",
+  other: "border-zinc-700 bg-zinc-800/60 text-zinc-400",
+};
+
 export function CashSection({
   balances,
   cashValueEur,
@@ -30,6 +39,7 @@ export function CashSection({
   excluded = false,
   readOnly = false,
 }: Props) {
+  const { locale, t } = useI18n();
   const [modal, setModal] = useState<ModalState>(null);
 
   const sortedBalances = [...balances].sort(
@@ -52,7 +62,9 @@ export function CashSection({
                 className="h-2 w-2 shrink-0 rounded-full"
                 style={{ backgroundColor: NET_WORTH_COLORS.cash }}
               />
-              <h2 className="text-sm font-medium text-zinc-200">Cash</h2>
+              <h2 className="text-sm font-medium text-zinc-200">
+                {t.liquidity.sectionTitle}
+              </h2>
             </div>
             <p className="mt-0.5 font-mono text-xs tabular-nums text-zinc-400">
               {formatEur(cashValueEur)}
@@ -70,13 +82,13 @@ export function CashSection({
               className="group inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-sm font-medium text-zinc-950 shadow-[0_0_0_0_rgb(223_255_0/0)] transition-[filter,box-shadow,transform] hover:brightness-95 hover:shadow-[0_0_20px_-4px_rgb(223_255_0/0.55)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
             >
               <PlusIcon className="h-4 w-4 transition-transform group-hover:rotate-90" />
-              Add balance
+              {t.liquidity.addBalance}
             </button>
           )}
         </div>
 
         {sortedBalances.length === 0 ? (
-          <p className="px-4 py-6 text-sm text-zinc-500">No cash balances yet.</p>
+          <p className="px-4 py-6 text-sm text-zinc-500">{t.liquidity.empty}</p>
         ) : (
           <div className="divide-y divide-zinc-800/60">
             {sortedBalances.map((balance) => {
@@ -85,15 +97,48 @@ export function CashSection({
                 !excluded && netWorthEur > 0
                   ? (amount / netWorthEur) * 100
                   : null;
+              const kindLabel = getCashKindLabel(balance.kind, locale);
+              const rate =
+                balance.interestRatePct != null
+                  ? Number.parseFloat(balance.interestRatePct)
+                  : null;
+              const hasRate = rate != null && Number.isFinite(rate) && rate > 0;
+              const estAnnual = hasRate ? (amount * rate) / 100 : null;
 
               return (
                 <div
                   key={balance.id}
                   className="flex items-center justify-between gap-3 px-4 py-2.5 transition-colors hover:bg-zinc-800/25"
                 >
-                  <p className="min-w-0 flex-1 truncate text-sm text-zinc-200">
-                    {balance.label}
-                  </p>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm text-zinc-200">
+                      {balance.label}
+                    </p>
+                    {(kindLabel || hasRate) && (
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                        {kindLabel && balance.kind && (
+                          <span
+                            className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${KIND_BADGE_CLASSES[balance.kind]}`}
+                          >
+                            {kindLabel}
+                          </span>
+                        )}
+                        {hasRate && (
+                          <span
+                            className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[11px] tabular-nums text-emerald-300"
+                            title={
+                              estAnnual != null
+                                ? `${t.liquidity.estAnnualPrefix}${formatEur(estAnnual)}${t.liquidity.estAnnualSuffix}`
+                                : undefined
+                            }
+                          >
+                            {formatNumber(rate, 2)}
+                            {t.liquidity.rateSuffix}
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
 
                   <div className="shrink-0 text-right font-mono tabular-nums">
                     <span className="text-sm text-zinc-100">
@@ -109,11 +154,11 @@ export function CashSection({
                   {!readOnly && (
                     <div className="flex shrink-0 items-center gap-1.5">
                       <EditIconButton
-                        label={`Edit ${balance.label}`}
+                        label={t.portfolio.editItem(balance.label)}
                         onClick={() => setModal({ mode: "edit", balance })}
                       />
                       <DeleteIconButton
-                        label={`Delete ${balance.label}`}
+                        label={t.portfolio.deleteItem(balance.label)}
                         onClick={() => setModal({ mode: "delete", balance })}
                       />
                     </div>

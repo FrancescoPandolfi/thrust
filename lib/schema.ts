@@ -95,6 +95,15 @@ export const positions = pgTable("positions", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+export const CASH_KINDS = [
+  "checking",
+  "deposit",
+  "emergency",
+  "other",
+] as const;
+
+export type CashKind = (typeof CASH_KINDS)[number];
+
 export const cashBalances = pgTable("cash_balances", {
   id: uuid("id").primaryKey().defaultRandom(),
   userId: uuid("user_id")
@@ -102,6 +111,8 @@ export const cashBalances = pgTable("cash_balances", {
     .references(() => users.id, { onDelete: "cascade" }),
   label: text("label").notNull(),
   amountEur: numeric("amount_eur", { precision: 18, scale: 2 }).notNull(),
+  kind: text("kind").$type<CashKind | null>(),
+  interestRatePct: numeric("interest_rate_pct", { precision: 6, scale: 2 }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

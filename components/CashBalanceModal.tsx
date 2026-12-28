@@ -2,9 +2,10 @@
 
 import { useEffect, useId, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useI18n } from "@/components/I18nProvider";
 import { addCashBalance, updateCashBalance } from "@/lib/actions/cash";
 import { formatNumber, parseDecimal } from "@/lib/format";
-import type { CashBalance } from "@/lib/schema";
+import { CASH_KINDS, type CashBalance, type CashKind } from "@/lib/schema";
 
 type Props = {
   mode: "add" | "edit";
@@ -14,11 +15,20 @@ type Props = {
 
 export function CashBalanceModal({ mode, balance, onClose }: Props) {
   const router = useRouter();
+  const { t } = useI18n();
   const formId = useId();
   const labelId = `${formId}-label`;
+  const kindId = `${formId}-kind`;
+  const rateId = `${formId}-rate`;
   const amountId = `${formId}-amount`;
 
   const [label, setLabel] = useState(balance?.label ?? "");
+  const [kind, setKind] = useState<CashKind | "">(balance?.kind ?? "");
+  const [interestRate, setInterestRate] = useState(() =>
+    balance?.interestRatePct != null
+      ? formatNumber(Number.parseFloat(balance.interestRatePct), 2)
+      : "",
+  );
   const [amount, setAmount] = useState(() =>
     balance ? formatNumber(Number.parseFloat(balance.amountEur), 2) : "",
   );
@@ -63,25 +73,32 @@ export function CashBalanceModal({ mode, balance, onClose }: Props) {
     try {
       const trimmedLabel = label.trim();
       const parsedAmount = parseDecimal(amount);
+      const parsedRate =
+        interestRate.trim() !== "" ? parseDecimal(interestRate) : null;
+      const options = {
+        kind: kind || null,
+        interestRatePct: parsedRate,
+      };
 
       if (mode === "add") {
-        await addCashBalance(trimmedLabel, parsedAmount);
+        await addCashBalance(trimmedLabel, parsedAmount, options);
       } else if (balance) {
-        await updateCashBalance(balance.id, trimmedLabel, parsedAmount);
+        await updateCashBalance(balance.id, trimmedLabel, parsedAmount, options);
       }
 
       router.refresh();
       setSaving(false);
       animateClose();
     } catch {
-      setError("Could not save balance. Please try again.");
+      setError(t.liquidity.errSave);
       setSaving(false);
     }
   }
 
   const backdropClass = closing ? "modal-backdrop-exit" : "modal-backdrop-enter";
   const panelClass = closing ? "modal-panel-exit" : "modal-panel-enter";
-  const title = mode === "add" ? "Add balance" : "Edit balance";
+  const title =
+    mode === "add" ? t.liquidity.modalAddTitle : t.liquidity.modalEditTitle;
 
   return (
     <div
@@ -104,28 +121,80 @@ export function CashBalanceModal({ mode, balance, onClose }: Props) {
         </h2>
         <p className="mt-1 text-sm text-zinc-400">
           {mode === "add"
-            ? "Add a cash balance to track liquidity."
-            : "Update the label or amount for this balance."}
+            ? t.liquidity.modalAddSubtitle
+            : t.liquidity.modalEditSubtitle}
         </p>
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">
           <div>
-            <label htmlFor={labelId} className="mb-1.5 block text-sm font-medium text-zinc-400">
-              Label
+            <label
+              htmlFor={labelId}
+              className="mb-1.5 block text-sm font-medium text-zinc-400"
+            >
+              {t.liquidity.label}
             </label>
             <input
               id={labelId}
               value={label}
               disabled={saving}
               onChange={(event) => setLabel(event.target.value)}
-              placeholder="Broker cash"
+              placeholder={t.liquidity.labelPlaceholder}
               className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/50"
             />
           </div>
 
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label
+                htmlFor={kindId}
+                className="mb-1.5 block text-sm font-medium text-zinc-400"
+              >
+                {t.liquidity.kind}
+              </label>
+              <select
+                id={kindId}
+                value={kind}
+                disabled={saving}
+                onChange={(event) =>
+                  setKind(event.target.value as CashKind | "")
+                }
+                className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/50"
+              >
+                <option value="">{t.cashKinds.none}</option>
+                {CASH_KINDS.map((item) => (
+                  <option key={item} value={item}>
+                    {t.cashKinds[item]}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label
+                htmlFor={rateId}
+                className="mb-1.5 block text-sm font-medium text-zinc-400"
+              >
+                {t.liquidity.interestRate}
+              </label>
+              <input
+                id={rateId}
+                type="text"
+                inputMode="decimal"
+                value={interestRate}
+                disabled={saving}
+                onChange={(event) => setInterestRate(event.target.value)}
+                placeholder={t.liquidity.interestRatePlaceholder}
+                className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 font-mono text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/50"
+              />
+            </div>
+          </div>
+
           <div>
-            <label htmlFor={amountId} className="mb-1.5 block text-sm font-medium text-zinc-400">
-              Amount EUR
+            <label
+              htmlFor={amountId}
+              className="mb-1.5 block text-sm font-medium text-zinc-400"
+            >
+              {t.liquidity.amountEur}
             </label>
             <input
               id={amountId}
@@ -152,14 +221,18 @@ export function CashBalanceModal({ mode, balance, onClose }: Props) {
               onClick={requestClose}
               className="cursor-pointer rounded-lg px-4 py-2 text-sm font-medium text-zinc-300 hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              Cancel
+              {t.common.cancel}
             </button>
             <button
               type="submit"
               disabled={saving || !canSave}
               className="cursor-pointer rounded-lg bg-accent px-4 py-2 text-sm font-medium text-zinc-950 transition-[filter] hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {saving ? "Saving…" : mode === "add" ? "Add" : "Save"}
+              {saving
+                ? t.common.saving
+                : mode === "add"
+                  ? t.common.add
+                  : t.common.save}
             </button>
           </div>
         </form>

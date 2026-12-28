@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/components/I18nProvider";
 import { formatEur, formatEurAxis } from "@/lib/format";
 import type { CapitalFlowMonthRow } from "@/lib/capital-flows";
 import {
@@ -31,10 +32,12 @@ function FlowsTooltip({
   active,
   payload,
   label,
+  labels,
 }: {
   active?: boolean;
   payload?: { payload: CapitalFlowMonthRow }[];
   label?: string;
+  labels: { inLabel: string; outLabel: string; netLabel: string };
 }) {
   if (!active || !payload?.length || label == null) return null;
 
@@ -45,17 +48,17 @@ function FlowsTooltip({
     <div className="rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm shadow-lg">
       <p className="text-zinc-400">{label}</p>
       <p className="font-mono tabular-nums text-emerald-400">
-        In: +{formatEur(inEur)}
+        {labels.inLabel} +{formatEur(inEur)}
       </p>
       <p className="font-mono tabular-nums text-rose-400">
-        Out: −{formatEur(outEur)}
+        {labels.outLabel} −{formatEur(outEur)}
       </p>
       <p
         className={`mt-1 border-t border-zinc-700 pt-1 font-mono tabular-nums ${
           positive ? "text-emerald-400" : "text-rose-400"
         }`}
       >
-        Net: {positive ? "+" : ""}
+        {labels.netLabel} {positive ? "+" : ""}
         {formatEur(netEur)}
       </p>
     </div>
@@ -63,15 +66,15 @@ function FlowsTooltip({
 }
 
 export function CapitalFlowsMonthlyChart({ data }: Props) {
+  const { t } = useI18n();
   if (data.length === 0) {
     return (
       <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
         <h2 className="text-xs font-medium uppercase tracking-wide text-zinc-400">
-          Monthly flows
+          {t.charts.monthlyFlows}
         </h2>
         <p className="mt-4 py-8 text-center text-sm text-zinc-400">
-          No capital flows yet. Flows are recorded when you buy or sell via the
-          position editor.
+          {t.charts.noFlows}
         </p>
       </div>
     );
@@ -80,7 +83,7 @@ export function CapitalFlowsMonthlyChart({ data }: Props) {
   return (
     <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
       <h2 className="text-xs font-medium uppercase tracking-wide text-zinc-400">
-        Monthly flows
+        {t.charts.monthlyFlows}
       </h2>
       <div className="mt-4 h-64">
         <ResponsiveContainer width="100%" height="100%">
@@ -109,7 +112,15 @@ export function CapitalFlowsMonthlyChart({ data }: Props) {
             />
             <ReferenceLine y={0} stroke={CHART_GRID} />
             <Tooltip
-              content={<FlowsTooltip />}
+              content={
+                <FlowsTooltip
+                  labels={{
+                    inLabel: t.charts.flowIn,
+                    outLabel: t.charts.flowOut,
+                    netLabel: t.charts.flowNet,
+                  }}
+                />
+              }
               cursor={chartTooltipCursor}
               wrapperStyle={chartTooltipWrapperStyle}
               contentStyle={chartTooltipContentStyle}

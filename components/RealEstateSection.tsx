@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useI18n } from "@/components/I18nProvider";
 import { NET_WORTH_COLORS } from "@/components/charts/chartTheme";
 import { formatEur, formatPercentPoints } from "@/lib/format";
 import type { RealEstateAsset } from "@/lib/schema";
@@ -30,6 +31,7 @@ export function RealEstateSection({
   excluded = false,
   readOnly = false,
 }: Props) {
+  const { t } = useI18n();
   const [modal, setModal] = useState<ModalState>(null);
 
   const sortedAssets = [...assets].sort(
@@ -54,7 +56,9 @@ export function RealEstateSection({
                 className="h-2 w-2 shrink-0 rounded-full"
                 style={{ backgroundColor: NET_WORTH_COLORS.realEstate }}
               />
-              <h2 className="text-sm font-medium text-zinc-200">Real Estate</h2>
+              <h2 className="text-sm font-medium text-zinc-200">
+                {t.realEstate.sectionTitle}
+              </h2>
             </div>
             <p className="mt-0.5 font-mono text-xs tabular-nums text-zinc-400">
               {formatEur(realEstateValueEur)}
@@ -72,13 +76,15 @@ export function RealEstateSection({
               className="group inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-sm font-medium text-zinc-950 shadow-[0_0_0_0_rgb(223_255_0/0)] transition-[filter,box-shadow,transform] hover:brightness-95 hover:shadow-[0_0_20px_-4px_rgb(223_255_0/0.55)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
             >
               <PlusIcon className="h-4 w-4 transition-transform group-hover:rotate-90" />
-              Add property
+              {t.realEstate.addProperty}
             </button>
           )}
         </div>
 
         {sortedAssets.length === 0 ? (
-          <p className="px-4 py-6 text-sm text-zinc-500">No properties yet.</p>
+          <p className="px-4 py-6 text-sm text-zinc-500">
+            {t.realEstate.empty}
+          </p>
         ) : (
           <div className="divide-y divide-zinc-800/60">
             {sortedAssets.map((asset) => {
@@ -111,11 +117,11 @@ export function RealEstateSection({
                   {!readOnly && (
                     <div className="flex shrink-0 items-center gap-1.5">
                       <EditIconButton
-                        label={`Edit ${asset.label}`}
+                        label={t.portfolio.editItem(asset.label)}
                         onClick={() => setModal({ mode: "edit", asset })}
                       />
                       <DeleteIconButton
-                        label={`Delete ${asset.label}`}
+                        label={t.portfolio.deleteItem(asset.label)}
                         onClick={() => setModal({ mode: "delete", asset })}
                       />
                     </div>

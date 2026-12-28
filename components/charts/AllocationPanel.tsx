@@ -1,12 +1,18 @@
 "use client";
 
 import { useState } from "react";
+import { useI18n } from "@/components/I18nProvider";
 import { AllocationByTitleChart } from "@/components/charts/AllocationByTitleChart";
 import { AllocationDonut } from "@/components/charts/AllocationDonut";
-import { CATEGORY_LABEL_COLORS } from "@/components/charts/chartTheme";
+import {
+  CATEGORY_COLORS,
+  CATEGORY_LABEL_COLORS,
+} from "@/components/charts/chartTheme";
 import type { ComputedPosition } from "@/lib/calculations";
+import { getCategoryLabel } from "@/lib/i18n";
+import type { Category } from "@/lib/schema";
 
-type AllocationSlice = { name: string; value: number };
+type AllocationSlice = { category?: Category; name: string; value: number };
 
 type Mode = "category" | "title";
 
@@ -15,27 +21,33 @@ type Props = {
   positions: ComputedPosition[];
 };
 
-const MODES: { id: Mode; label: string }[] = [
-  { id: "title", label: "Title" },
-  { id: "category", label: "Category" },
-];
-
 export function AllocationPanel({ allocation, positions }: Props) {
+  const { locale, t } = useI18n();
   const [mode, setMode] = useState<Mode>("title");
+
+  const modes: { id: Mode; label: string }[] = [
+    { id: "title", label: t.portfolio.titleMode },
+    { id: "category", label: t.portfolio.categoryMode },
+  ];
 
   const coloredAllocation = allocation.map((slice) => ({
     ...slice,
-    color: CATEGORY_LABEL_COLORS[slice.name],
+    name: slice.category
+      ? getCategoryLabel(slice.category, locale)
+      : slice.name,
+    color:
+      (slice.category ? CATEGORY_COLORS[slice.category] : undefined) ??
+      CATEGORY_LABEL_COLORS[slice.name],
   }));
 
   return (
     <aside className="flex flex-col rounded-xl border border-zinc-800 bg-zinc-900 p-4">
       <div className="flex shrink-0 items-center justify-between gap-2">
         <h2 className="text-xs font-medium uppercase tracking-wide text-zinc-400">
-          Allocation
+          {t.portfolio.allocation}
         </h2>
         <div className="flex shrink-0 gap-0.5 rounded-md border border-zinc-800 bg-zinc-950 p-0.5">
-          {MODES.map((item) => (
+          {modes.map((item) => (
             <button
               key={item.id}
               type="button"

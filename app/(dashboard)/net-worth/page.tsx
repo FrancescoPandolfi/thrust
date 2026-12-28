@@ -17,7 +17,7 @@ export default async function NetWorthPage() {
   const [
     role,
     { cash, realEstate },
-    { totals, portfolioIds },
+    { totals, allocation, portfolioIds },
     today,
     daily,
     investmentGrowth,
@@ -39,6 +39,7 @@ export default async function NetWorthPage() {
       positionsValueEur={totals.positionsValueEur}
       cashValueEur={totals.cashValueEur}
       realEstateValueEur={totals.realEstateValueEur}
+      portfolioAllocation={allocation}
       cash={cash}
       realEstate={realEstate}
       points={points}

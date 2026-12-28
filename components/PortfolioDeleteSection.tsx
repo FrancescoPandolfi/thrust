@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useI18n } from "@/components/I18nProvider";
 import { deletePortfolioAction } from "@/lib/actions/portfolios";
 import type { PortfolioRole } from "@/lib/schema";
 
@@ -17,6 +18,7 @@ export function PortfolioDeleteSection({
   canDelete,
 }: Props) {
   const router = useRouter();
+  const { t } = useI18n();
   const [confirmName, setConfirmName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -47,22 +49,22 @@ export function PortfolioDeleteSection({
 
   return (
     <section className="rounded-xl border border-rose-500/20 bg-rose-500/5 p-4">
-      <h2 className="text-sm font-semibold text-rose-200">Delete portfolio</h2>
+      <h2 className="text-sm font-semibold text-rose-200">
+        {t.settings.deleteTitle}
+      </h2>
       <p className="mt-1 text-sm text-zinc-400">
-        Permanently delete &ldquo;{portfolioName}&rdquo; and all its positions,
-        cash balances, flows, and return history.
+        {t.settings.deleteSubtitle(portfolioName)}
       </p>
 
       {!canDelete ? (
         <p className="mt-4 text-sm text-zinc-500">
-          You must keep at least one portfolio. Create another portfolio before
-          deleting this one.
+          {t.settings.deleteMinOne}
         </p>
       ) : (
         <div className="mt-4 space-y-3">
           <label className="block space-y-1.5">
             <span className="text-xs font-medium uppercase tracking-wide text-zinc-400">
-              Type the portfolio name to confirm
+              {t.settings.deleteConfirmLabel}
             </span>
             <input
               value={confirmName}
@@ -85,7 +87,7 @@ export function PortfolioDeleteSection({
             onClick={handleDelete}
             className="cursor-pointer rounded-lg bg-rose-500 px-4 py-2 text-sm font-medium text-white transition-[filter] hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {pending ? "Deleting…" : "Delete portfolio"}
+            {pending ? t.common.deleting : t.settings.deleteTitle}
           </button>
         </div>
       )}

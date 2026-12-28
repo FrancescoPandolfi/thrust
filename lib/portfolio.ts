@@ -86,6 +86,7 @@ export async function loadPortfolioData(refresh = false) {
 
   const groups = groupByCategory(computed);
   const allocation = CATEGORY_ORDER.map((cat) => ({
+    category: cat,
     name: CATEGORY_LABELS[cat],
     value: (groups[cat] ?? []).reduce((s, p) => s + p.valueEur, 0),
   })).filter((d) => d.value > 0);

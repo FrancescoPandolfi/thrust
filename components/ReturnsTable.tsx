@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useI18n } from "@/components/I18nProvider";
 import { formatDate, formatEur, formatMonthYear, formatPct } from "@/lib/format";
 import type {
   DailyReturnRow,
@@ -71,21 +72,6 @@ function rowsForPeriod(
   }
 }
 
-function periodColumnLabel(period: Period): string {
-  switch (period) {
-    case "daily":
-      return "Date";
-    case "weekly":
-      return "Week";
-    case "monthly":
-      return "Month";
-    default: {
-      const _exhaustive: never = period;
-      return _exhaustive;
-    }
-  }
-}
-
 export function ReturnsTable({
   period,
   daily,
@@ -93,8 +79,16 @@ export function ReturnsTable({
   monthly,
   embedded = false,
 }: Props) {
+  const { t } = useI18n();
   const [showAll, setShowAll] = useState(false);
   const rows = rowsForPeriod(period, daily, weekly, monthly);
+
+  const periodLabel =
+    period === "daily"
+      ? t.earnings.date
+      : period === "weekly"
+        ? t.earnings.week
+        : t.earnings.month;
 
   if (rows.length === 0) {
     return (
@@ -105,7 +99,7 @@ export function ReturnsTable({
             : "rounded-xl border border-zinc-800 bg-zinc-900 p-8 text-center text-sm text-zinc-400"
         }
       >
-        No return history yet.
+        {t.earnings.noReturnHistory}
       </div>
     );
   }
@@ -125,9 +119,9 @@ export function ReturnsTable({
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-zinc-800 text-left text-xs uppercase tracking-wide text-zinc-400">
-              <th className="px-4 py-3">{periodColumnLabel(period)}</th>
-              <th className="px-4 py-3 text-right">Start value</th>
-              <th className="px-4 py-3 text-right">End value</th>
+              <th className="px-4 py-3">{periodLabel}</th>
+              <th className="px-4 py-3 text-right">{t.earnings.startValue}</th>
+              <th className="px-4 py-3 text-right">{t.earnings.endValue}</th>
               <th className="px-4 py-3 text-right">Δ EUR</th>
               <th className="px-4 py-3 text-right">Δ %</th>
             </tr>
@@ -180,14 +174,14 @@ export function ReturnsTable({
       {hasMore && (
         <div className="flex items-center justify-between border-t border-zinc-800 px-4 py-2.5 text-xs">
           <span className="text-zinc-500">
-            Showing {visibleRows.length} of {rows.length}
+            {t.earnings.showingOf(visibleRows.length, rows.length)}
           </span>
           <button
             type="button"
             onClick={() => setShowAll((prev) => !prev)}
             className="cursor-pointer rounded-md border border-zinc-800 bg-zinc-950 px-2.5 py-1 font-medium text-zinc-300 transition-colors hover:border-zinc-700 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
           >
-            {showAll ? "Show less" : `Show all (${rows.length})`}
+            {showAll ? t.earnings.showLess : t.earnings.showAll(rows.length)}
           </button>
         </div>
       )}

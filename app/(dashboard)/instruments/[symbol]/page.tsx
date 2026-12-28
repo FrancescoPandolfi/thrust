@@ -1,4 +1,5 @@
 import { InstrumentDetailView } from "@/components/InstrumentDetailView";
+import { getServerLocale } from "@/lib/i18n-server";
 import { loadInstrumentDetail } from "@/lib/instrument-detail";
 import type { PriceHistoryRange } from "@/lib/price-history";
 import { notFound } from "next/navigation";
@@ -26,7 +27,11 @@ type Props = {
 };
 
 export default async function InstrumentDetailPage({ params, searchParams }: Props) {
-  const [{ symbol }, query] = await Promise.all([params, searchParams]);
+  const [{ symbol }, query, locale] = await Promise.all([
+    params,
+    searchParams,
+    getServerLocale(),
+  ]);
   const range = rangeToFrom(query.range);
   const detail = await loadInstrumentDetail(symbol, range);
 
@@ -34,5 +39,12 @@ export default async function InstrumentDetailPage({ params, searchParams }: Pro
     notFound();
   }
 
-  return <InstrumentDetailView detail={detail} symbol={symbol} range={range} />;
+  return (
+    <InstrumentDetailView
+      detail={detail}
+      symbol={symbol}
+      range={range}
+      locale={locale}
+    />
+  );
 }

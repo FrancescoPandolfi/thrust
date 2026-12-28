@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useI18n } from "@/components/I18nProvider";
 import {
   addPlanReviewEntry,
   deletePlanReviewEntry,
@@ -23,37 +24,12 @@ import {
   formatPercentPoints,
 } from "@/lib/format";
 
-const ROLE_META: Record<
-  PlanInstrumentRole,
-  { label: string; badgeClass: string }
-> = {
-  core: {
-    label: "Core PAC",
-    badgeClass: "border-accent/30 bg-accent/10 text-accent",
-  },
-  build: {
-    label: "Costruzione",
-    badgeClass: "border-sky-500/30 bg-sky-500/10 text-sky-300",
-  },
-  trim: {
-    label: "Riduci se +",
-    badgeClass: "border-amber-500/30 bg-amber-500/10 text-amber-300",
-  },
-  hold: {
-    label: "Tetto / No PAC",
-    badgeClass: "border-zinc-700 bg-zinc-800/80 text-zinc-400",
-  },
-  satellite: {
-    label: "Satellite",
-    badgeClass: "border-violet-500/30 bg-violet-500/10 text-violet-300",
-  },
-};
-
-const REVIEW_TYPE_LABELS: Record<PlanReviewEntryType, string> = {
-  pac: "PAC mensile",
-  semestrale: "Check semestrale",
-  annuale: "Revisione annuale",
-  nota: "Nota",
+const ROLE_BADGE_CLASS: Record<PlanInstrumentRole, string> = {
+  core: "border-accent/30 bg-accent/10 text-accent",
+  build: "border-sky-500/30 bg-sky-500/10 text-sky-300",
+  trim: "border-amber-500/30 bg-amber-500/10 text-amber-300",
+  hold: "border-zinc-700 bg-zinc-800/80 text-zinc-400",
+  satellite: "border-violet-500/30 bg-violet-500/10 text-violet-300",
 };
 
 /** Render simple markdown emphasis (**bold** and `code`) safely without HTML injection. */
@@ -86,20 +62,21 @@ function FormattedInlineText({ text }: { text: string }) {
 }
 
 function EmptyPlanState({ localPlanExists }: { localPlanExists: boolean }) {
+  const { t } = useI18n();
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold text-zinc-100">
-          Piano di Investimento
+          {t.plan.emptyTitle}
         </h1>
         <p className="mt-1 text-sm text-zinc-400">
-          Nessun piano ancora sincronizzato sul database.
+          {t.plan.emptySubtitle}
         </p>
       </div>
 
       <section className="rounded-xl border border-zinc-800 bg-zinc-900 p-6">
         <h2 className="text-base font-semibold text-zinc-100">
-          Come attivare il piano
+          {t.plan.howToActivate}
         </h2>
         <p className="mt-2 text-sm text-zinc-400">
           I file del piano vivono in locale nella cartella{" "}
@@ -204,6 +181,7 @@ function ManagedFuturesBandBar({
 }
 
 function PlanContent({ data }: { data: EvaluatedInvestmentPlan }) {
+  const { t } = useI18n();
   const [isPending, startTransition] = useTransition();
   const [checklist, setChecklist] = useState<Record<string, boolean>>(
     data.checklistState,
@@ -698,7 +676,10 @@ function PlanContent({ data }: { data: EvaluatedInvestmentPlan }) {
             </thead>
             <tbody className="divide-y divide-zinc-800/70">
               {data.rows.map((row) => {
-                const roleMeta = ROLE_META[row.target.role];
+                const roleMeta = {
+                  label: t.plan.roles[row.target.role],
+                  badgeClass: ROLE_BADGE_CLASS[row.target.role],
+                };
                 const driftAbs = Math.abs(row.driftPp);
                 const driftColor =
                   row.target.role === "hold"
@@ -1068,10 +1049,12 @@ function PlanContent({ data }: { data: EvaluatedInvestmentPlan }) {
                     }
                     className="rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs text-zinc-200 focus:border-accent focus:outline-none"
                   >
-                    <option value="pac">PAC mensile</option>
-                    <option value="semestrale">Check semestrale</option>
-                    <option value="annuale">Revisione annuale</option>
-                    <option value="nota">Nota</option>
+                    <option value="pac">{t.plan.reviewTypes.pac}</option>
+                    <option value="semestrale">
+                      {t.plan.reviewTypes.semestrale}
+                    </option>
+                    <option value="annuale">{t.plan.reviewTypes.annuale}</option>
+                    <option value="nota">{t.plan.reviewTypes.nota}</option>
                   </select>
                   <input
                     type="text"
@@ -1110,7 +1093,7 @@ function PlanContent({ data }: { data: EvaluatedInvestmentPlan }) {
                             {formatDate(entry.date)}
                           </span>
                           <span className="rounded bg-zinc-800 px-1.5 py-0.5 text-[10px] font-medium text-zinc-300">
-                            {REVIEW_TYPE_LABELS[entry.type]}
+                            {t.plan.reviewTypes[entry.type]}
                           </span>
                         </div>
                         <p className="mt-1 text-zinc-200">{entry.note}</p>

@@ -12,6 +12,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { useI18n } from "@/components/I18nProvider";
 import {
   CHART_AXIS,
   CHART_GRID,
@@ -92,6 +93,7 @@ export function ReturnsBarChart({
   embedded = false,
   defaultUnit = "pct",
 }: Props) {
+  const { t } = useI18n();
   const [unit, setUnit] = useState<MetricUnit>(defaultUnit);
 
   const positives = data.filter((row) => row.returnEur > 0.005).length;
@@ -120,11 +122,15 @@ export function ReturnsBarChart({
           <h2 className="text-sm font-medium text-zinc-100">{title}</h2>
           {data.length > 0 && avgPct != null && avgEur != null && (
             <p className="mt-0.5 text-xs text-zinc-400">
-              <span className="text-emerald-400">{positives} positive</span>
+              <span className="text-emerald-400">
+                {t.charts.positiveCount(positives)}
+              </span>
               {" · "}
-              <span className="text-rose-400">{negatives} negative</span>
+              <span className="text-rose-400">
+                {t.charts.negativeCount(negatives)}
+              </span>
               {" · "}
-              Avg{" "}
+              {t.charts.avg}{" "}
               <span className="font-mono tabular-nums text-zinc-200">
                 {unit === "pct"
                   ? `${avgPct >= 0 ? "+" : ""}${formatPctAdaptive(avgPct)}`
@@ -158,8 +164,7 @@ export function ReturnsBarChart({
 
       {data.length === 0 ? (
         <p className="mt-4 py-8 text-center text-sm text-zinc-400">
-          No return history yet. Daily returns are computed after the midnight
-          snapshot.
+          {t.charts.noReturnHistoryChart}
         </p>
       ) : (
         <div className="mt-4 h-64">

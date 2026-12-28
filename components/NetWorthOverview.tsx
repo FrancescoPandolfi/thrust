@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/components/I18nProvider";
 import { NET_WORTH_COLORS } from "@/components/charts/chartTheme";
 import { EyeIcon, EyeOffIcon } from "@/components/icons/ActionIcons";
 import { formatEur, formatPct, formatPercentPoints } from "@/lib/format";
@@ -34,6 +35,7 @@ function PillarItem({
   toggleable?: boolean;
   onIncludedChange?: (included: boolean) => void;
 }) {
+  const { t } = useI18n();
   const excluded = toggleable && !included;
 
   return (
@@ -67,11 +69,15 @@ function PillarItem({
               onClick={() => onIncludedChange(!included)}
               aria-label={
                 included
-                  ? `Exclude ${label} from net worth`
-                  : `Include ${label} in net worth`
+                  ? t.netWorth.excludeLabel(label)
+                  : t.netWorth.includeLabel(label)
               }
               aria-pressed={included}
-              title={included ? "Exclude from total" : "Include in total"}
+              title={
+                included
+                  ? t.netWorth.excludeFromTotal
+                  : t.netWorth.includeInTotal
+              }
               className={`cursor-pointer rounded p-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 ${
                 included
                   ? "text-zinc-500 hover:bg-zinc-800 hover:text-zinc-200"
@@ -115,6 +121,7 @@ export function NetWorthOverview({
   onIncludesChange,
   currentMonthGrowth,
 }: Props) {
+  const { t } = useI18n();
   const activeCashEur = includes.cash ? cashValueEur : 0;
   const activeRealEstateEur = includes.realEstate ? realEstateValueEur : 0;
   const netWorthEur = positionsValueEur + activeCashEur + activeRealEstateEur;
@@ -129,14 +136,16 @@ export function NetWorthOverview({
     : null;
 
   const excludedLabels = [
-    !includes.cash && cashValueEur > 0 ? "cash" : null,
-    !includes.realEstate && realEstateValueEur > 0 ? "real estate" : null,
+    !includes.cash && cashValueEur > 0 ? t.netWorth.liquidityLower : null,
+    !includes.realEstate && realEstateValueEur > 0
+      ? t.netWorth.realEstateLower
+      : null,
   ].filter(Boolean);
 
   const barSegments = [
     {
       id: "portfolio",
-      label: "Portfolio",
+      label: t.netWorth.portfolio,
       value: positionsValueEur,
       pct: portfolioPct,
       color: NET_WORTH_COLORS.portfolio,
@@ -145,7 +154,7 @@ export function NetWorthOverview({
       ? [
           {
             id: "cash",
-            label: "Cash",
+            label: t.netWorth.liquidity,
             value: activeCashEur,
             pct: cashPct ?? 0,
             color: NET_WORTH_COLORS.cash,
@@ -156,7 +165,7 @@ export function NetWorthOverview({
       ? [
           {
             id: "realEstate",
-            label: "Real Estate",
+            label: t.netWorth.realEstate,
             value: activeRealEstateEur,
             pct: realEstatePct ?? 0,
             color: NET_WORTH_COLORS.realEstate,
@@ -173,11 +182,11 @@ export function NetWorthOverview({
       <div>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-xs font-medium uppercase tracking-wide text-zinc-400">
-            Total Net Worth
+            {t.netWorth.totalNetWorth}
           </p>
           {excludedLabels.length > 0 && (
             <span className="text-xs text-amber-400">
-              Excluding {excludedLabels.join(" and ")}
+              {t.netWorth.excluding(excludedLabels.join(t.netWorth.and))}
             </span>
           )}
         </div>
@@ -199,7 +208,9 @@ export function NetWorthOverview({
                   ? ` (${monthSign}${formatPct(currentMonthGrowth.growthPct)})`
                   : ""}
               </span>
-              <span className="ml-1.5 text-xs text-zinc-500">this month</span>
+              <span className="ml-1.5 text-xs text-zinc-500">
+                {t.netWorth.thisMonth}
+              </span>
             </p>
           )}
         </div>
@@ -209,13 +220,13 @@ export function NetWorthOverview({
           role="img"
           aria-label={
             barSegments.length > 0
-              ? `Asset mix: ${barSegments
+              ? `${barSegments
                   .map(
                     (segment) =>
                       `${segment.label} ${formatPercentPoints(segment.pct)}`,
                   )
                   .join(", ")}`
-              : "No assets yet"
+              : t.netWorth.noAssetsYet
           }
         >
           {barSegments.map((segment, index) => (
@@ -236,14 +247,14 @@ export function NetWorthOverview({
 
       <div className="grid grid-cols-1 gap-4 border-t border-zinc-800 pt-4 sm:grid-cols-3">
         <PillarItem
-          label="Portfolio"
+          label={t.netWorth.portfolio}
           color={NET_WORTH_COLORS.portfolio}
           valueEur={positionsValueEur}
           sharePct={portfolioPct}
           included
         />
         <PillarItem
-          label="Cash"
+          label={t.netWorth.liquidity}
           color={NET_WORTH_COLORS.cash}
           valueEur={cashValueEur}
           sharePct={cashPct}
@@ -252,7 +263,7 @@ export function NetWorthOverview({
           onIncludedChange={(cash) => onIncludesChange({ ...includes, cash })}
         />
         <PillarItem
-          label="Real Estate"
+          label={t.netWorth.realEstate}
           color={NET_WORTH_COLORS.realEstate}
           valueEur={realEstateValueEur}
           sharePct={realEstatePct}

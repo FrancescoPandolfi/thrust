@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { InstrumentValueChart } from "@/components/charts/InstrumentValueChart";
 import { MetricCard } from "@/components/MetricCard";
-import { CATEGORY_LABELS } from "@/lib/calculations";
 import type { InstrumentDetail } from "@/lib/instrument-detail";
 import {
   formatEur,
@@ -9,20 +8,15 @@ import {
   formatPct,
   formatUsd,
 } from "@/lib/format";
+import { getCategoryLabel, getMessages, type Locale } from "@/lib/i18n";
 import { formatInstrumentLabel, positionToInstrument } from "@/lib/instruments";
 import { periodReturnPct, type PriceHistoryRange } from "@/lib/price-history";
-
-const RANGE_OPTIONS: { id: PriceHistoryRange; label: string }[] = [
-  { id: "3M", label: "3M" },
-  { id: "6M", label: "6M" },
-  { id: "1Y", label: "1Y" },
-  { id: "All", label: "All" },
-];
 
 type Props = {
   detail: InstrumentDetail;
   symbol: string;
   range: PriceHistoryRange;
+  locale: Locale;
 };
 
 function MetadataRow({
@@ -41,7 +35,8 @@ function MetadataRow({
   );
 }
 
-export function InstrumentDetailView({ detail, symbol, range }: Props) {
+export function InstrumentDetailView({ detail, symbol, range, locale }: Props) {
+  const t = getMessages(locale);
   const { position, flows, metadata, priceHistory, provider } = detail;
   const plPositive = position.plEur >= 0;
   const plColor = plPositive ? "text-emerald-400" : "text-rose-400";
@@ -53,6 +48,13 @@ export function InstrumentDetailView({ detail, symbol, range }: Props) {
   const avgCostEur = shares > 0 ? loadValueEur / shares : 0;
   const instrumentLabel = formatInstrumentLabel(positionToInstrument(position));
 
+  const rangeOptions: { id: PriceHistoryRange; label: string }[] = [
+    { id: "3M", label: "3M" },
+    { id: "6M", label: "6M" },
+    { id: "1Y", label: "1Y" },
+    { id: "All", label: t.common.all },
+  ];
+
   return (
     <div className="space-y-6">
       <div>
@@ -60,13 +62,13 @@ export function InstrumentDetailView({ detail, symbol, range }: Props) {
           href="/"
           className="text-sm text-zinc-400 transition-colors hover:text-zinc-200"
         >
-          ← Back to portfolio
+          {t.instrument.backToPortfolio}
         </Link>
         <div className="mt-3 flex flex-wrap items-start justify-between gap-4">
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <span className="rounded-full border border-zinc-700 bg-zinc-800 px-2.5 py-0.5 text-xs font-medium uppercase tracking-wide text-zinc-300">
-                {CATEGORY_LABELS[position.category] ?? position.category}
+                {getCategoryLabel(position.category, locale)}
               </span>
               <span className="rounded-full border border-zinc-800 px-2.5 py-0.5 text-xs text-zinc-500">
                 {provider}
@@ -82,7 +84,7 @@ export function InstrumentDetailView({ detail, symbol, range }: Props) {
           </div>
           {position.stale && (
             <span className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-sm text-amber-200">
-              Price may be stale
+              {t.instrument.priceMayBeStale}
             </span>
           )}
         </div>
@@ -90,29 +92,29 @@ export function InstrumentDetailView({ detail, symbol, range }: Props) {
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <MetricCard
-          label="Current value"
+          label={t.instrument.currentValue}
           value={formatEur(position.valueEur)}
           className="border-accent/20 bg-zinc-900"
         />
         <MetricCard
-          label="Your gain / loss"
+          label={t.instrument.yourGainLoss}
           value={`${plPrefix}${formatEur(position.plEur)}`}
           valueClassName={plColor}
         />
         <MetricCard
-          label="Your return"
+          label={t.instrument.yourReturn}
           value={`${plPrefix}${formatPct(position.plPct)}`}
           valueClassName={plColor}
         />
         <MetricCard
-          label="Portfolio weight"
+          label={t.instrument.portfolioWeight}
           value={`${formatNumber(position.weightPct, 1)}%`}
         />
       </div>
 
       <div className="space-y-3">
         <div className="flex flex-wrap gap-2">
-          {RANGE_OPTIONS.map((option) => (
+          {rangeOptions.map((option) => (
             <Link
               key={option.id}
               href={`/instruments/${encodeURIComponent(symbol)}?range=${option.id}`}
@@ -134,28 +136,38 @@ export function InstrumentDetailView({ detail, symbol, range }: Props) {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
-          <h2 className="text-sm font-medium text-zinc-100">Your position</h2>
+          <h2 className="text-sm font-medium text-zinc-100">
+            {t.instrument.yourPosition}
+          </h2>
           <dl className="mt-4 grid gap-3 sm:grid-cols-2">
             <div>
-              <dt className="text-xs uppercase tracking-wide text-zinc-500">Shares</dt>
+              <dt className="text-xs uppercase tracking-wide text-zinc-500">
+                {t.instrument.shares}
+              </dt>
               <dd className="mt-1 font-mono tabular-nums text-zinc-100">
                 {formatNumber(shares, 2)}
               </dd>
             </div>
             <div>
-              <dt className="text-xs uppercase tracking-wide text-zinc-500">Load value</dt>
+              <dt className="text-xs uppercase tracking-wide text-zinc-500">
+                {t.instrument.loadValue}
+              </dt>
               <dd className="mt-1 font-mono tabular-nums text-zinc-100">
                 {formatEur(loadValueEur)}
               </dd>
             </div>
             <div>
-              <dt className="text-xs uppercase tracking-wide text-zinc-500">Avg cost</dt>
+              <dt className="text-xs uppercase tracking-wide text-zinc-500">
+                {t.instrument.avgCost}
+              </dt>
               <dd className="mt-1 font-mono tabular-nums text-zinc-100">
                 {formatEur(avgCostEur)}
               </dd>
             </div>
             <div>
-              <dt className="text-xs uppercase tracking-wide text-zinc-500">Current price</dt>
+              <dt className="text-xs uppercase tracking-wide text-zinc-500">
+                {t.instrument.currentPrice}
+              </dt>
               <dd className="mt-1 font-mono tabular-nums text-zinc-100">
                 {formatEur(position.priceEur)}
                 {position.priceUsd > 0 && (
@@ -168,7 +180,7 @@ export function InstrumentDetailView({ detail, symbol, range }: Props) {
             {periodReturn != null && (
               <div>
                 <dt className="text-xs uppercase tracking-wide text-zinc-500">
-                  Price change (period)
+                  {t.instrument.priceChangePeriod}
                 </dt>
                 <dd
                   className={`mt-1 font-mono tabular-nums ${
@@ -181,22 +193,28 @@ export function InstrumentDetailView({ detail, symbol, range }: Props) {
               </div>
             )}
             <div>
-              <dt className="text-xs uppercase tracking-wide text-zinc-500">Status</dt>
+              <dt className="text-xs uppercase tracking-wide text-zinc-500">
+                {t.instrument.status}
+              </dt>
               <dd className="mt-1 text-sm text-zinc-300">
-                {position.stale ? "Stale quote" : "Live quote"}
+                {position.stale
+                  ? t.instrument.staleQuote
+                  : t.instrument.liveQuote}
               </dd>
             </div>
           </dl>
         </section>
 
         <section className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
-          <h2 className="text-sm font-medium text-zinc-100">Market data</h2>
+          <h2 className="text-sm font-medium text-zinc-100">
+            {t.instrument.marketData}
+          </h2>
           {metadata ? (
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              <MetadataRow label="Exchange" value={metadata.exchange} />
-              <MetadataRow label="Currency" value={metadata.currency} />
+              <MetadataRow label={t.instrument.exchange} value={metadata.exchange} />
+              <MetadataRow label={t.instrument.currency} value={metadata.currency} />
               <MetadataRow
-                label="52-week high"
+                label={t.instrument.high52w}
                 value={
                   metadata.fiftyTwoWeekHigh != null
                     ? formatNumber(metadata.fiftyTwoWeekHigh, 2)
@@ -204,17 +222,23 @@ export function InstrumentDetailView({ detail, symbol, range }: Props) {
                 }
               />
               <MetadataRow
-                label="52-week low"
+                label={t.instrument.low52w}
                 value={
                   metadata.fiftyTwoWeekLow != null
                     ? formatNumber(metadata.fiftyTwoWeekLow, 2)
                     : null
                 }
               />
-              <MetadataRow label="Fund category" value={metadata.category} />
-              <MetadataRow label="Fund family" value={metadata.fundFamily} />
               <MetadataRow
-                label="Expense ratio"
+                label={t.instrument.fundCategory}
+                value={metadata.category}
+              />
+              <MetadataRow
+                label={t.instrument.fundFamily}
+                value={metadata.fundFamily}
+              />
+              <MetadataRow
+                label={t.instrument.expenseRatio}
                 value={
                   metadata.expenseRatio != null
                     ? formatPct(metadata.expenseRatio)
@@ -222,7 +246,7 @@ export function InstrumentDetailView({ detail, symbol, range }: Props) {
                 }
               />
               <MetadataRow
-                label="Dividend yield"
+                label={t.instrument.dividendYield}
                 value={
                   metadata.dividendYield != null
                     ? formatPct(metadata.dividendYield)
@@ -232,7 +256,7 @@ export function InstrumentDetailView({ detail, symbol, range }: Props) {
             </div>
           ) : (
             <p className="mt-4 text-sm text-zinc-400">
-              Extra market metadata is not available for this instrument.
+              {t.instrument.noExtraMetadata}
             </p>
           )}
         </section>
@@ -241,15 +265,19 @@ export function InstrumentDetailView({ detail, symbol, range }: Props) {
       {flows.length > 0 && (
         <section className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900">
           <div className="border-b border-zinc-800 px-4 py-3">
-            <h2 className="text-sm font-medium text-zinc-100">Capital flows</h2>
+            <h2 className="text-sm font-medium text-zinc-100">
+              {t.instrument.capitalFlows}
+            </h2>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[520px] text-sm">
               <thead>
                 <tr className="border-b border-zinc-800 text-left text-xs font-medium uppercase tracking-wide text-zinc-400">
-                  <th className="px-4 py-3">Date</th>
-                  <th className="px-4 py-3 text-right">Amount</th>
-                  <th className="px-4 py-3 text-right">Shares Δ</th>
+                  <th className="px-4 py-3">{t.instrument.date}</th>
+                  <th className="px-4 py-3 text-right">{t.instrument.amount}</th>
+                  <th className="px-4 py-3 text-right">
+                    {t.instrument.sharesDelta}
+                  </th>
                 </tr>
               </thead>
               <tbody>

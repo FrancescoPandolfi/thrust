@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useI18n } from "@/components/I18nProvider";
 import { formatEur, formatEurAxis, formatPct } from "@/lib/format";
 import type { PriceHistoryPoint } from "@/lib/price-history";
 import {
@@ -29,12 +30,6 @@ type Props = {
 };
 
 type YScaleMode = "full" | "fit" | "zoom";
-
-const Y_SCALE_MODES = [
-  { id: "full" as const, label: "Full", title: "Axis from zero" },
-  { id: "fit" as const, label: "Auto", title: "Fit data range" },
-  { id: "zoom" as const, label: "Zoom", title: "Tight zoom on variations" },
-] as const;
 
 function paddedValueDomain(values: number[], paddingRatio: number): [number, number] {
   const min = Math.min(...values);
@@ -74,11 +69,13 @@ function ValueTooltip({
   payload,
   label,
   loadValueEur,
+  priceLabel,
 }: {
   active?: boolean;
   payload?: { value: number; payload: PriceHistoryPoint }[];
   label?: string;
   loadValueEur: number;
+  priceLabel: string;
 }) {
   if (!active || !payload?.length || label == null) return null;
 
@@ -94,7 +91,7 @@ function ValueTooltip({
         {formatEur(point.valueEur)}
       </p>
       <p className="mt-1 text-xs text-zinc-500">
-        Price {formatEur(point.priceEur)}
+        {priceLabel} {formatEur(point.priceEur)}
       </p>
       <p
         className={`mt-1 font-mono text-xs tabular-nums ${
@@ -116,9 +113,15 @@ function ScaleToggle({
   value: YScaleMode;
   onChange: (mode: YScaleMode) => void;
 }) {
+  const { t } = useI18n();
+  const modes = [
+    { id: "full" as const, label: t.charts.scaleFull, title: t.charts.scaleFullTitle },
+    { id: "fit" as const, label: t.charts.scaleFit, title: t.charts.scaleFitTitle },
+    { id: "zoom" as const, label: t.charts.scaleZoom, title: t.charts.scaleZoomTitle },
+  ];
   return (
     <div className="flex shrink-0 gap-0.5 rounded-md border border-zinc-800 bg-zinc-950 p-1">
-      {Y_SCALE_MODES.map((mode) => (
+      {modes.map((mode) => (
         <button
           key={mode.id}
           type="button"
@@ -141,8 +144,10 @@ function ScaleToggle({
 export function InstrumentValueChart({
   data,
   loadValueEur,
-  title = "Your position value",
+  title,
 }: Props) {
+  const { t } = useI18n();
+  const resolvedTitle = title ?? t.charts.yourPositionValue;
   const [scaleMode, setScaleMode] = useState<YScaleMode>("fit");
 
   const chartData = useMemo(
@@ -157,9 +162,9 @@ export function InstrumentValueChart({
   if (chartData.length === 0) {
     return (
       <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
-        <h2 className="text-sm font-medium text-zinc-100">{title}</h2>
+        <h2 className="text-sm font-medium text-zinc-100">{resolvedTitle}</h2>
         <p className="mt-4 py-8 text-center text-sm text-zinc-400">
-          No price history available for this instrument yet.
+          {t.charts.noPriceHistory}
         </p>
       </div>
     );
@@ -171,7 +176,7 @@ export function InstrumentValueChart({
   return (
     <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
       <div className="flex items-start justify-between gap-2">
-        <h2 className="text-sm font-medium text-zinc-100">{title}</h2>
+        <h2 className="text-sm font-medium text-zinc-100">{resolvedTitle}</h2>
         <ScaleToggle value={scaleMode} onChange={setScaleMode} />
       </div>
       <div className="mt-4 h-72">
@@ -203,7 +208,12 @@ export function InstrumentValueChart({
               tickFormatter={formatEurAxis}
             />
             <Tooltip
-              content={<ValueTooltip loadValueEur={loadValueEur} />}
+              content={
+                <ValueTooltip
+                  loadValueEur={loadValueEur}
+                  priceLabel={t.charts.price}
+                />
+              }
               cursor={chartTooltipCursor}
               wrapperStyle={chartTooltipWrapperStyle}
               contentStyle={chartTooltipContentStyle}
@@ -214,7 +224,7 @@ export function InstrumentValueChart({
                 stroke="rgb(161 161 170)"
                 strokeDasharray="4 4"
                 label={{
-                  value: "Cost basis",
+                  value: t.charts.costBasis,
                   position: "insideTopRight",
                   fill: "rgb(161 161 170)",
                   fontSize: 11,

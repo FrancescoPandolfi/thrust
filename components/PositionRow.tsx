@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useI18n } from "@/components/I18nProvider";
 import type { ComputedPosition } from "@/lib/calculations";
 import {
   formatEur,
@@ -27,6 +28,7 @@ export function PositionRow({
   onDelete,
   readOnly = false,
 }: Props) {
+  const { t } = useI18n();
   const plPositive = position.plEur >= 0;
   const plColor = plPositive ? "text-emerald-400" : "text-rose-400";
   const plSign = plPositive ? "+" : "";
@@ -54,7 +56,7 @@ export function PositionRow({
             {showSecondarySymbol && <span>· {position.symbol}</span>}
             {position.stale && (
               <span className="rounded bg-amber-900/50 px-1 font-sans text-[10px] text-amber-400">
-                stale
+                {t.portfolio.stale}
               </span>
             )}
           </div>
@@ -79,11 +81,14 @@ export function PositionRow({
           )}
         </div>
         <div className="mt-0.5 inline-flex items-center justify-end gap-1 text-xs text-zinc-500">
-          <span>{formatNumber(Number.parseFloat(position.shares), 2)} sh</span>
+          <span>
+            {formatNumber(Number.parseFloat(position.shares), 2)}{" "}
+            {t.portfolio.sharesShort}
+          </span>
           <CopyValueButton
             value={position.shares}
             decimals={SHARES_DECIMALS}
-            label="Copy shares"
+            label={t.portfolio.copyShares}
           />
         </div>
       </td>
@@ -94,7 +99,7 @@ export function PositionRow({
           <CopyValueButton
             value={position.loadValueEur}
             decimals={2}
-            label="Copy load value"
+            label={t.portfolio.copyLoadValue}
           />
         </span>
       </td>
@@ -118,11 +123,11 @@ export function PositionRow({
         <td className="px-4 py-3 text-right whitespace-nowrap">
           <div className="flex justify-end gap-1.5">
             <EditIconButton
-              label={`Edit ${position.title}`}
+              label={t.portfolio.editItem(position.title)}
               onClick={() => onEdit(position)}
             />
             <DeleteIconButton
-              label={`Remove ${position.title}`}
+              label={t.portfolio.removeItem(position.title)}
               onClick={() => onDelete(position)}
             />
           </div>

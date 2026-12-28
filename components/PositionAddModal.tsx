@@ -2,9 +2,10 @@
 
 import { useEffect, useId, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useI18n } from "@/components/I18nProvider";
 import { addPosition } from "@/lib/actions/positions";
-import { CATEGORY_LABELS } from "@/lib/calculations";
 import { parseDecimal } from "@/lib/format";
+import { getCategoryLabel } from "@/lib/i18n";
 import type { Category } from "@/lib/schema";
 
 type Props = {
@@ -29,6 +30,7 @@ function isCategory(value: string): value is Category {
 
 export function PositionAddModal({ onClose }: Props) {
   const router = useRouter();
+  const { locale, t } = useI18n();
   const formId = useId();
 
   const [title, setTitle] = useState("");
@@ -97,7 +99,7 @@ export function PositionAddModal({ onClose }: Props) {
       animateClose();
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Could not add position. Please try again.",
+        err instanceof Error ? err.message : t.positionModal.errAddGeneric,
       );
       setSaving(false);
     }
@@ -123,11 +125,10 @@ export function PositionAddModal({ onClose }: Props) {
         onClick={(event) => event.stopPropagation()}
       >
         <h2 id={`${formId}-title`} className="text-lg font-semibold text-zinc-100">
-          Add position
+          {t.positionModal.addTitle}
         </h2>
         <p className="mt-1 text-sm text-zinc-400">
-          Add a new holding to the active portfolio. ETFs need ISIN and Yahoo
-          symbol; crypto uses symbol and CoinGecko ID.
+          {t.positionModal.addSubtitle}
         </p>
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">
@@ -136,7 +137,7 @@ export function PositionAddModal({ onClose }: Props) {
               htmlFor={`${formId}-title`}
               className="mb-1.5 block text-sm font-medium text-zinc-400"
             >
-              Title
+              {t.positionModal.title}
             </label>
             <input
               id={`${formId}-title`}
@@ -153,7 +154,7 @@ export function PositionAddModal({ onClose }: Props) {
               htmlFor={`${formId}-category`}
               className="mb-1.5 block text-sm font-medium text-zinc-400"
             >
-              Category
+              {t.positionModal.category}
             </label>
             <select
               id={`${formId}-category`}
@@ -167,7 +168,7 @@ export function PositionAddModal({ onClose }: Props) {
             >
               {CATEGORIES.map((cat) => (
                 <option key={cat} value={cat}>
-                  {CATEGORY_LABELS[cat]}
+                  {getCategoryLabel(cat, locale)}
                 </option>
               ))}
             </select>
@@ -180,7 +181,7 @@ export function PositionAddModal({ onClose }: Props) {
                   htmlFor={`${formId}-symbol`}
                   className="mb-1.5 block text-sm font-medium text-zinc-400"
                 >
-                  Symbol
+                  {t.positionModal.symbol}
                 </label>
                 <input
                   id={`${formId}-symbol`}
@@ -196,7 +197,7 @@ export function PositionAddModal({ onClose }: Props) {
                   htmlFor={`${formId}-coingecko`}
                   className="mb-1.5 block text-sm font-medium text-zinc-400"
                 >
-                  CoinGecko ID
+                  {t.positionModal.coingeckoId}
                 </label>
                 <input
                   id={`${formId}-coingecko`}
@@ -215,7 +216,7 @@ export function PositionAddModal({ onClose }: Props) {
                   htmlFor={`${formId}-isin`}
                   className="mb-1.5 block text-sm font-medium text-zinc-400"
                 >
-                  ISIN
+                  {t.positionModal.isin}
                 </label>
                 <input
                   id={`${formId}-isin`}
@@ -231,7 +232,7 @@ export function PositionAddModal({ onClose }: Props) {
                   htmlFor={`${formId}-etf-symbol`}
                   className="mb-1.5 block text-sm font-medium text-zinc-400"
                 >
-                  Yahoo symbol
+                  {t.positionModal.yahooSymbol}
                 </label>
                 <input
                   id={`${formId}-etf-symbol`}
@@ -242,7 +243,7 @@ export function PositionAddModal({ onClose }: Props) {
                   className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 font-mono text-sm uppercase text-zinc-100 placeholder:text-zinc-500 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/50"
                 />
                 <p className="mt-1 text-xs text-zinc-500">
-                  Yahoo Finance ticker for price lookup, e.g. EMIM.AS, IS3N.DE.
+                  {t.positionModal.yahooHint}
                 </p>
               </div>
             </>
@@ -254,7 +255,7 @@ export function PositionAddModal({ onClose }: Props) {
                 htmlFor={`${formId}-shares`}
                 className="mb-1.5 block text-sm font-medium text-zinc-400"
               >
-                Shares
+                {t.positionModal.shares}
               </label>
               <input
                 id={`${formId}-shares`}
@@ -272,7 +273,7 @@ export function PositionAddModal({ onClose }: Props) {
                 htmlFor={`${formId}-load`}
                 className="mb-1.5 block text-sm font-medium text-zinc-400"
               >
-                Load value (EUR)
+                {t.positionModal.loadValueEur}
               </label>
               <input
                 id={`${formId}-load`}
@@ -300,14 +301,14 @@ export function PositionAddModal({ onClose }: Props) {
               onClick={requestClose}
               className="cursor-pointer rounded-lg px-4 py-2 text-sm font-medium text-zinc-300 hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              Cancel
+              {t.common.cancel}
             </button>
             <button
               type="submit"
               disabled={saving || !canSave}
               className="cursor-pointer rounded-lg bg-accent px-4 py-2 text-sm font-medium text-zinc-950 transition-[filter] hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {saving ? "Adding…" : "Add position"}
+              {saving ? t.common.adding : t.positionModal.addTitle}
             </button>
           </div>
         </form>

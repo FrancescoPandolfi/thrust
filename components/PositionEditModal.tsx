@@ -2,11 +2,12 @@
 
 import { useEffect, useId, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useI18n } from "@/components/I18nProvider";
 import { updatePosition } from "@/lib/actions/positions";
 import type { ComputedPosition } from "@/lib/calculations";
-import { CATEGORY_LABELS } from "@/lib/calculations";
 import { CopyValueButton } from "@/components/CopyValueButton";
 import { formatEur, formatNumber, parseDecimal, SHARES_DECIMALS } from "@/lib/format";
+import { getCategoryLabel } from "@/lib/i18n";
 import type { Category } from "@/lib/schema";
 
 type Props = {
@@ -54,6 +55,7 @@ function ModeToggle({
   onChange: (mode: EditMode) => void;
   disabled: boolean;
 }) {
+  const { t } = useI18n();
   return (
     <div className="inline-flex rounded-lg border border-zinc-700 p-0.5 text-xs">
       <button
@@ -66,7 +68,7 @@ function ModeToggle({
             : "text-zinc-400 hover:text-zinc-200"
         }`}
       >
-        Adjust
+        {t.positionModal.adjust}
       </button>
       <button
         type="button"
@@ -78,7 +80,7 @@ function ModeToggle({
             : "text-zinc-400 hover:text-zinc-200"
         }`}
       >
-        Set
+        {t.positionModal.set}
       </button>
     </div>
   );
@@ -97,10 +99,11 @@ function CopyableCurrentValue({
   disabled: boolean;
   label: string;
 }) {
+  const { t } = useI18n();
   return (
     <p className="mb-2 flex items-center gap-1.5 text-xs text-zinc-500">
       <span>
-        Current:{" "}
+        {t.positionModal.current}{" "}
         <span className="font-mono tabular-nums text-zinc-400">{display}</span>
       </span>
       <CopyValueButton
@@ -138,6 +141,7 @@ function NumericFieldEditor({
   onInputChange: (value: string) => void;
   onModeChange: (mode: EditMode) => void;
 }) {
+  const { t } = useI18n();
   const finalValue = computeFinalValue(mode, current, input);
   const hasChange = finalValue !== current;
 
@@ -155,7 +159,7 @@ function NumericFieldEditor({
         rawValue={rawCurrent}
         copyDecimals={copyDecimals}
         disabled={disabled}
-        label={`Copy ${label.toLowerCase()}`}
+        label={t.positionModal.copyField(label)}
       />
 
       <input
@@ -164,7 +168,7 @@ function NumericFieldEditor({
         inputMode="decimal"
         value={input}
         disabled={disabled}
-        placeholder={mode === "adjust" ? "e.g. 100 or -50" : undefined}
+        placeholder={mode === "adjust" ? t.positionModal.adjustPlaceholder : undefined}
         onChange={(event) => onInputChange(event.target.value)}
         className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 font-mono tabular-nums text-zinc-100 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/50"
       />
@@ -173,13 +177,13 @@ function NumericFieldEditor({
         <p className="mt-2 text-xs text-zinc-400">
           {hasChange ? (
             <>
-              Result:{" "}
+              {t.positionModal.result}{" "}
               <span className="font-mono tabular-nums text-zinc-200">
                 {formatPreview(finalValue)}
               </span>
             </>
           ) : (
-            "Enter an amount to add or subtract"
+            t.positionModal.adjustHint
           )}
         </p>
       )}
@@ -189,6 +193,7 @@ function NumericFieldEditor({
 
 export function PositionEditModal({ position, onClose }: Props) {
   const router = useRouter();
+  const { locale, t } = useI18n();
   const formId = useId();
 
   const currentShares = Number.parseFloat(position.shares);
@@ -280,15 +285,16 @@ export function PositionEditModal({ position, onClose }: Props) {
       const nextCoingeckoId = coingeckoId.trim();
 
       if (!nextTitle) {
-        throw new Error("Title is required");
+        throw new Error(t.positionModal.errTitleRequired);
       }
       if (isCrypto) {
-        if (!nextSymbol) throw new Error("Symbol is required for crypto");
-        if (!nextCoingeckoId) throw new Error("CoinGecko ID is required for crypto");
+        if (!nextSymbol) throw new Error(t.positionModal.errCryptoSymbol);
+        if (!nextCoingeckoId)
+          throw new Error(t.positionModal.errCryptoCoingecko);
       } else if (!nextIsin) {
-        throw new Error("ISIN is required");
+        throw new Error(t.positionModal.errIsinRequired);
       } else if (!nextEtfSymbol) {
-        throw new Error("Yahoo symbol is required for ETFs");
+        throw new Error(t.positionModal.errYahooRequired);
       }
 
       const changed =
@@ -320,7 +326,7 @@ export function PositionEditModal({ position, onClose }: Props) {
       animateClose();
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Could not save changes. Please try again.",
+        err instanceof Error ? err.message : t.positionModal.errSaveGeneric,
       );
       setSaving(false);
     }
@@ -346,10 +352,10 @@ export function PositionEditModal({ position, onClose }: Props) {
         onClick={(event) => event.stopPropagation()}
       >
         <h2 id={`${formId}-title`} className="text-lg font-semibold text-zinc-100">
-          Edit position
+          {t.positionModal.editTitle}
         </h2>
         <p className="mt-1 text-sm text-zinc-400">
-          Update instrument details, shares, and load value.
+          {t.positionModal.editSubtitle}
         </p>
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-5">
@@ -358,7 +364,7 @@ export function PositionEditModal({ position, onClose }: Props) {
               htmlFor={`${formId}-title`}
               className="mb-1.5 block text-sm font-medium text-zinc-400"
             >
-              Title
+              {t.positionModal.title}
             </label>
             <input
               id={`${formId}-title`}
@@ -375,7 +381,7 @@ export function PositionEditModal({ position, onClose }: Props) {
               htmlFor={`${formId}-category`}
               className="mb-1.5 block text-sm font-medium text-zinc-400"
             >
-              Category
+              {t.positionModal.category}
             </label>
             <select
               id={`${formId}-category`}
@@ -389,7 +395,7 @@ export function PositionEditModal({ position, onClose }: Props) {
             >
               {CATEGORIES.map((cat) => (
                 <option key={cat} value={cat}>
-                  {CATEGORY_LABELS[cat]}
+                  {getCategoryLabel(cat, locale)}
                 </option>
               ))}
             </select>
@@ -402,7 +408,7 @@ export function PositionEditModal({ position, onClose }: Props) {
                   htmlFor={`${formId}-symbol`}
                   className="mb-1.5 block text-sm font-medium text-zinc-400"
                 >
-                  Symbol
+                  {t.positionModal.symbol}
                 </label>
                 <input
                   id={`${formId}-symbol`}
@@ -418,7 +424,7 @@ export function PositionEditModal({ position, onClose }: Props) {
                   htmlFor={`${formId}-coingecko`}
                   className="mb-1.5 block text-sm font-medium text-zinc-400"
                 >
-                  CoinGecko ID
+                  {t.positionModal.coingeckoId}
                 </label>
                 <input
                   id={`${formId}-coingecko`}
@@ -437,7 +443,7 @@ export function PositionEditModal({ position, onClose }: Props) {
                   htmlFor={`${formId}-isin`}
                   className="mb-1.5 block text-sm font-medium text-zinc-400"
                 >
-                  ISIN
+                  {t.positionModal.isin}
                 </label>
                 <input
                   id={`${formId}-isin`}
@@ -453,7 +459,7 @@ export function PositionEditModal({ position, onClose }: Props) {
                   htmlFor={`${formId}-etf-symbol`}
                   className="mb-1.5 block text-sm font-medium text-zinc-400"
                 >
-                  Yahoo symbol
+                  {t.positionModal.yahooSymbol}
                 </label>
                 <input
                   id={`${formId}-etf-symbol`}
@@ -470,7 +476,7 @@ export function PositionEditModal({ position, onClose }: Props) {
 
           <NumericFieldEditor
             id={`${formId}-shares`}
-            label="Shares"
+            label={t.positionModal.shares}
             current={currentShares}
             rawCurrent={position.shares}
             copyDecimals={SHARES_DECIMALS}
@@ -491,7 +497,7 @@ export function PositionEditModal({ position, onClose }: Props) {
 
           <NumericFieldEditor
             id={`${formId}-load-value`}
-            label="Load value (EUR)"
+            label={t.positionModal.loadValueEur}
             current={currentLoadValue}
             rawCurrent={position.loadValueEur}
             copyDecimals={2}
@@ -523,14 +529,14 @@ export function PositionEditModal({ position, onClose }: Props) {
               onClick={requestClose}
               className="cursor-pointer rounded-lg px-4 py-2 text-sm font-medium text-zinc-300 hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              Cancel
+              {t.common.cancel}
             </button>
             <button
               type="submit"
               disabled={saving}
               className="cursor-pointer rounded-lg bg-accent px-4 py-2 text-sm font-medium text-zinc-950 transition-[filter] hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {saving ? "Saving…" : "Save"}
+              {saving ? t.common.saving : t.common.save}
             </button>
           </div>
         </form>

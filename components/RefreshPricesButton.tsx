@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useI18n } from "@/components/I18nProvider";
 import { RefreshIcon } from "@/components/icons/ActionIcons";
 import { formatDateTime } from "@/lib/format";
 import {
@@ -24,9 +25,15 @@ type QuotesPostResponse = {
 
 export function RefreshPricesButton({ lastPriceUpdate = null }: Props) {
   const router = useRouter();
+  const { t } = useI18n();
   const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
-  const [autoStatus, setAutoStatus] = useState<string | null>(null);
+  const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(
+    null,
+  );
+  const [autoStatus, setAutoStatus] = useState<{
+    text: string;
+    ok: boolean;
+  } | null>(null);
   const lastSuccessAtRef = useRef<number | null>(
     lastPriceUpdate ? new Date(lastPriceUpdate).getTime() : null,
   );
@@ -70,13 +77,13 @@ export function RefreshPricesButton({ lastPriceUpdate = null }: Props) {
 
       if (response.status === 429 || data.rateLimited) {
         backoffUntilRef.current = Date.now() + AUTO_REFRESH_BACKOFF_MS;
-        setAutoStatus("Auto-refresh paused (provider limit).");
+        setAutoStatus({ text: t.refresh.autoPaused, ok: false });
         return;
       }
 
       if (!response.ok) {
         backoffUntilRef.current = Date.now() + AUTO_REFRESH_BACKOFF_MS;
-        setAutoStatus(data.error ?? "Auto-refresh failed.");
+        setAutoStatus({ text: data.error ?? t.refresh.autoFailed, ok: false });
         return;
       }
 
@@ -86,11 +93,11 @@ export function RefreshPricesButton({ lastPriceUpdate = null }: Props) {
       }
 
       lastSuccessAtRef.current = Date.now();
-      setAutoStatus("Prices updated.");
+      setAutoStatus({ text: t.refresh.pricesUpdated, ok: true });
       router.refresh();
     } catch {
       backoffUntilRef.current = Date.now() + AUTO_REFRESH_BACKOFF_MS;
-      setAutoStatus("Auto-refresh failed.");
+      setAutoStatus({ text: t.refresh.autoFailed, ok: false });
     } finally {
       inFlightRef.current = false;
     }
@@ -126,7 +133,7 @@ export function RefreshPricesButton({ lastPriceUpdate = null }: Props) {
   }, [message]);
 
   useEffect(() => {
-    if (!autoStatus || !autoStatus.includes("updated")) return;
+    if (!autoStatus || !autoStatus.ok) return;
     const id = window.setTimeout(() => setAutoStatus(null), 4_000);
     return () => window.clearTimeout(id);
   }, [autoStatus]);
@@ -146,16 +153,16 @@ export function RefreshPricesButton({ lastPriceUpdate = null }: Props) {
         if (data.rateLimited) {
           backoffUntilRef.current = Date.now() + AUTO_REFRESH_BACKOFF_MS;
         }
-        setMessage(data.error ?? "Refresh failed. Try again shortly.");
+        setMessage({ text: data.error ?? t.refresh.refreshFailed, ok: false });
         return;
       }
 
       lastSuccessAtRef.current = Date.now();
       backoffUntilRef.current = 0;
       router.refresh();
-      setMessage("Prices updated.");
+      setMessage({ text: t.refresh.pricesUpdated, ok: true });
     } catch {
-      setMessage("Refresh failed. Try again shortly.");
+      setMessage({ text: t.refresh.refreshFailed, ok: false });
     } finally {
       setLoading(false);
     }
@@ -164,7 +171,7 @@ export function RefreshPricesButton({ lastPriceUpdate = null }: Props) {
   const statusMessage = message ?? autoStatus;
   const autoMinutes = Math.round(AUTO_REFRESH_INTERVAL_MS / 60_000);
   const lastUpdatedLabel = lastPriceUpdate
-    ? ` · Updated ${formatDateTime(lastPriceUpdate)}`
+    ? t.refresh.updatedAt(formatDateTime(lastPriceUpdate))
     : "";
 
   return (
@@ -173,11 +180,11 @@ export function RefreshPricesButton({ lastPriceUpdate = null }: Props) {
         type="button"
         onClick={refresh}
         disabled={loading}
-        aria-label="Refresh prices"
+        aria-label={t.refresh.refreshPrices}
         title={
           loading
-            ? "Refreshing prices…"
-            : `Refresh prices${lastUpdatedLabel} · Auto every ${autoMinutes} min`
+            ? t.refresh.refreshing
+            : `${t.refresh.refreshPrices}${lastUpdatedLabel}${t.refresh.autoEvery(autoMinutes)}`
         }
         className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border border-zinc-700 bg-zinc-800/60 text-zinc-300 transition-colors hover:bg-zinc-800 hover:text-accent disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
       >
@@ -190,12 +197,10 @@ export function RefreshPricesButton({ lastPriceUpdate = null }: Props) {
         <p
           role="status"
           className={`absolute right-0 top-full z-50 mt-2 whitespace-nowrap rounded-lg border border-zinc-800 bg-zinc-900/95 px-3 py-1.5 text-xs shadow-xl backdrop-blur ${
-            statusMessage.includes("updated")
-              ? "text-emerald-400"
-              : "text-amber-400"
+            statusMessage.ok ? "text-emerald-400" : "text-amber-400"
           }`}
         >
-          {statusMessage}
+          {statusMessage.text}
         </p>
       )}
     </div>

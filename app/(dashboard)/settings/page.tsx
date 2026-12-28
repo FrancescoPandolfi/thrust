@@ -18,6 +18,8 @@ import {
 import { getCapitalFlows, getCapitalFlowsByMonth } from "@/lib/capital-flows";
 import { getDb } from "@/lib/db";
 import { formatEur } from "@/lib/format";
+import { getMessages, type Locale } from "@/lib/i18n";
+import { getServerLocale } from "@/lib/i18n-server";
 import {
   formatInstrumentLabel,
   positionToInstrument,
@@ -61,7 +63,8 @@ type Props = {
 };
 
 export default async function SettingsPage({ searchParams }: Props) {
-  const [params, context, role] = await Promise.all([
+  const [locale, params, context, role] = await Promise.all([
+    getServerLocale(),
     searchParams,
     getPortfolioContext(),
     getCurrentUserRole(),
@@ -71,15 +74,22 @@ export default async function SettingsPage({ searchParams }: Props) {
     redirect("/login");
   }
 
+  const t = getMessages(locale);
   const isAdmin = role === "admin";
   const activeTab = resolveTab(params.tab, isAdmin);
 
   const tabs: { id: SettingsTab; label: string; href: string }[] = [
-    { id: "portfolio", label: "Portfolio", href: "/settings" },
-    { id: "flows", label: "Flows", href: "/settings?tab=flows" },
-    { id: "quotes", label: "Quotes", href: "/settings?tab=quotes" },
+    { id: "portfolio", label: t.settings.tabPortfolio, href: "/settings" },
+    { id: "flows", label: t.settings.tabFlows, href: "/settings?tab=flows" },
+    { id: "quotes", label: t.settings.tabQuotes, href: "/settings?tab=quotes" },
     ...(isAdmin
-      ? [{ id: "users" as const, label: "Users", href: "/settings?tab=users" }]
+      ? [
+          {
+            id: "users" as const,
+            label: t.settings.tabUsers,
+            href: "/settings?tab=users",
+          },
+        ]
       : []),
   ];
 
@@ -87,9 +97,11 @@ export default async function SettingsPage({ searchParams }: Props) {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-4">
-          <h1 className="text-2xl font-semibold text-zinc-100">Settings</h1>
+          <h1 className="text-2xl font-semibold text-zinc-100">
+            {t.settings.title}
+          </h1>
           <nav
-            aria-label="Settings sections"
+            aria-label={t.settings.navAria}
             className="flex items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-900 p-1"
           >
             {tabs.map((tab) => {
@@ -113,9 +125,13 @@ export default async function SettingsPage({ searchParams }: Props) {
         </div>
       </div>
 
-      {activeTab === "portfolio" && <PortfolioTab context={context} />}
-      {activeTab === "flows" && <FlowsTab />}
-      {activeTab === "quotes" && <QuotesTab context={context} role={role} />}
+      {activeTab === "portfolio" && (
+        <PortfolioTab context={context} locale={locale} />
+      )}
+      {activeTab === "flows" && <FlowsTab locale={locale} />}
+      {activeTab === "quotes" && (
+        <QuotesTab context={context} role={role} locale={locale} />
+      )}
       {activeTab === "users" && isAdmin && <UsersTab />}
     </div>
   );
@@ -123,19 +139,21 @@ export default async function SettingsPage({ searchParams }: Props) {
 
 async function PortfolioTab({
   context,
+  locale,
 }: {
   context: NonNullable<Awaited<ReturnType<typeof getPortfolioContext>>>;
+  locale: Locale;
 }) {
+  const t = getMessages(locale);
   if (context.viewMode === "aggregate") {
     const portfolios = await listAccessiblePortfolios();
     return (
       <section className="rounded-xl border border-zinc-800 bg-zinc-900 p-5">
         <h2 className="text-sm font-medium text-zinc-200">
-          Combined view is read-only
+          {t.settings.combinedReadOnlyTitle}
         </h2>
         <p className="mt-1 text-sm text-zinc-400">
-          Switch to a single portfolio from the top bar to rename, share, reset
-          returns, or delete it.
+          {t.settings.combinedReadOnlyBody}
         </p>
         <ul className="mt-3 flex flex-wrap gap-2">
           {portfolios.map((portfolio) => (
@@ -184,10 +202,13 @@ async function PortfolioTab({
 async function QuotesTab({
   context,
   role,
+  locale,
 }: {
   context: NonNullable<Awaited<ReturnType<typeof getPortfolioContext>>>;
   role: string;
+  locale: Locale;
 }) {
+  const t = getMessages(locale);
   const portfolioIds =
     context.viewMode === "aggregate"
       ? context.aggregatePortfolioIds
@@ -224,7 +245,7 @@ async function QuotesTab({
       title: pos.title,
       provider: getQuoteProvider(instrument, ctx),
       ok,
-      error: ok ? undefined : "No cached price",
+      error: ok ? undefined : t.quotes.noCachedPrice,
       quote: quote && quote.price > 0 ? toSnapshot(quote) : null,
     };
   });
@@ -238,7 +259,8 @@ async function QuotesTab({
   );
 }
 
-async function FlowsTab() {
+async function FlowsTab({ locale }: { locale: Locale }) {
+  const t = getMessages(locale);
   const [flows, monthlyFlows] = await Promise.all([
     getCapitalFlows(),
     getCapitalFlowsByMonth(),
@@ -256,7 +278,7 @@ async function FlowsTab() {
       <section className="flex flex-col justify-between gap-6 rounded-xl border border-zinc-800 bg-zinc-900 p-5">
         <div>
           <p className="text-xs font-medium uppercase tracking-wide text-zinc-400">
-            Net Capital Flows
+            {t.settings.netCapitalFlows}
           </p>
           <p
             className={`mt-1.5 font-mono text-3xl font-bold tracking-tight tabular-nums sm:text-4xl ${
@@ -271,7 +293,7 @@ async function FlowsTab() {
         <div className="grid grid-cols-3 gap-4 border-t border-zinc-800 pt-4">
           <div>
             <p className="text-xs uppercase tracking-wide text-zinc-500">
-              Total in
+              {t.settings.totalIn}
             </p>
             <p className="mt-1 font-mono text-lg font-semibold tabular-nums text-emerald-400">
               +{formatEur(totalIn)}
@@ -279,7 +301,7 @@ async function FlowsTab() {
           </div>
           <div>
             <p className="text-xs uppercase tracking-wide text-zinc-500">
-              Total out
+              {t.settings.totalOut}
             </p>
             <p className="mt-1 font-mono text-lg font-semibold tabular-nums text-rose-400">
               {totalOut > 0 ? `−${formatEur(totalOut)}` : formatEur(0)}
@@ -287,7 +309,7 @@ async function FlowsTab() {
           </div>
           <div>
             <p className="text-xs uppercase tracking-wide text-zinc-500">
-              Operations
+              {t.settings.operations}
             </p>
             <p className="mt-1 font-mono text-lg font-semibold tabular-nums text-zinc-100">
               {flows.length}

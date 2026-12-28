@@ -3,8 +3,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { CashSection } from "@/components/CashSection";
 import { EarningsSection } from "@/components/EarningsSection";
+import { useI18n } from "@/components/I18nProvider";
 import { NetWorthOverview } from "@/components/NetWorthOverview";
 import { RealEstateSection } from "@/components/RealEstateSection";
+import { NetWorthAllocationPanel } from "@/components/charts/NetWorthAllocationPanel";
 import { NetWorthHistoryChart } from "@/components/charts/NetWorthHistoryChart";
 import { formatIsoDate, parseIsoDate, subDays } from "@/lib/dates";
 import {
@@ -27,7 +29,7 @@ import {
   mergeDailyWithToday,
   type LiveDayInput,
 } from "@/lib/returns-analytics";
-import type { CashBalance, RealEstateAsset } from "@/lib/schema";
+import type { CashBalance, Category, RealEstateAsset } from "@/lib/schema";
 
 const STORAGE_KEY = "thrust:net-worth-includes";
 
@@ -45,6 +47,7 @@ type Props = {
   positionsValueEur: number;
   cashValueEur: number;
   realEstateValueEur: number;
+  portfolioAllocation: { category?: Category; name: string; value: number }[];
   cash: CashBalance[];
   realEstate: RealEstateAsset[];
   points: NetWorthSnapshotPoint[];
@@ -76,6 +79,7 @@ export function NetWorthPageClient({
   positionsValueEur,
   cashValueEur,
   realEstateValueEur,
+  portfolioAllocation,
   cash,
   realEstate,
   points,
@@ -85,6 +89,7 @@ export function NetWorthPageClient({
   investmentGrowth,
   readOnly,
 }: Props) {
+  const { t } = useI18n();
   const [includes, setIncludes] = useState<NetWorthIncludes>(
     DEFAULT_NET_WORTH_INCLUDES,
   );
@@ -184,11 +189,15 @@ export function NetWorthPageClient({
   );
 
   const hasAnyHistory = activePoints.length > 0 || allDailySteps.length > 0;
+  const rangeDisplayLabel =
+    range === "All" ? t.netWorth.rangeAll : range;
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold text-zinc-100">Net Worth</h1>
+        <h1 className="text-2xl font-semibold text-zinc-100">
+          {t.netWorth.title}
+        </h1>
 
         {hasAnyHistory && (
           <div className="flex flex-wrap items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-900 p-1">
@@ -204,28 +213,38 @@ export function NetWorthPageClient({
                     : "text-zinc-400 hover:bg-zinc-800/50 hover:text-zinc-200"
                 }`}
               >
-                {item.id}
+                {item.id === "All" ? t.netWorth.rangeAll : item.id}
               </button>
             ))}
           </div>
         )}
       </div>
 
-      <NetWorthOverview
-        positionsValueEur={positionsValueEur}
-        cashValueEur={cashValueEur}
-        realEstateValueEur={realEstateValueEur}
-        includes={includes}
-        onIncludesChange={handleIncludesChange}
-        currentMonthGrowth={currentMonthGrowth}
-      />
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_270px] xl:grid-cols-[minmax(0,1fr)_290px] lg:items-stretch">
+        <NetWorthOverview
+          positionsValueEur={positionsValueEur}
+          cashValueEur={cashValueEur}
+          realEstateValueEur={realEstateValueEur}
+          includes={includes}
+          onIncludesChange={handleIncludesChange}
+          currentMonthGrowth={currentMonthGrowth}
+        />
+
+        <NetWorthAllocationPanel
+          positionsValueEur={positionsValueEur}
+          cashValueEur={cashValueEur}
+          realEstateValueEur={realEstateValueEur}
+          portfolioAllocation={portfolioAllocation}
+          includes={includes}
+        />
+      </div>
 
       <NetWorthHistoryChart
         points={chartPoints}
         returnSeries={analytics.series}
         totalMarketEur={analytics.totalMarketEur}
         includes={includes}
-        rangeLabel={range}
+        rangeLabel={rangeDisplayLabel}
       />
 
       <EarningsSection
@@ -237,7 +256,7 @@ export function NetWorthPageClient({
         monthly={monthly}
         yearly={yearly}
         growth={investmentGrowth}
-        rangeLabel={range}
+        rangeLabel={rangeDisplayLabel}
       />
 
       <div className="grid gap-6 lg:grid-cols-2 lg:items-start">

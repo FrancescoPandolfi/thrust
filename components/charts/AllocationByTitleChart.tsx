@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/components/I18nProvider";
 import type { ComputedPosition } from "@/lib/calculations";
 import { formatEur, formatPercentPoints } from "@/lib/format";
 
@@ -30,21 +31,26 @@ function buildChartData(positions: ComputedPosition[]): ChartSlice[] {
 }
 
 export function AllocationByTitleChart({ positions, embedded = false }: Props) {
+  const { t } = useI18n();
   const data = buildChartData(positions);
 
   if (data.length === 0) {
     if (embedded) {
       return (
-        <p className="py-6 text-center text-sm text-zinc-400">No data yet</p>
+        <p className="py-6 text-center text-sm text-zinc-400">
+          {t.common.noDataYet}
+        </p>
       );
     }
 
     return (
       <div className="flex h-full flex-col rounded-xl border border-zinc-800 bg-zinc-900 p-4">
         <h2 className="text-xs font-medium uppercase tracking-wide text-zinc-400">
-          Allocation by title
+          {t.portfolio.allocationByTitle}
         </h2>
-        <p className="mt-auto py-4 text-center text-sm text-zinc-400">No data yet</p>
+        <p className="mt-auto py-4 text-center text-sm text-zinc-400">
+          {t.common.noDataYet}
+        </p>
       </div>
     );
   }
@@ -89,7 +95,7 @@ export function AllocationByTitleChart({ positions, embedded = false }: Props) {
   return (
     <div className="flex h-full flex-col rounded-xl border border-zinc-800 bg-zinc-900 p-4">
       <h2 className="text-xs font-medium uppercase tracking-wide text-zinc-400">
-        Allocation by title
+        {t.portfolio.allocationByTitle}
       </h2>
       {list}
     </div>

@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useI18n } from "@/components/I18nProvider";
 import { renamePortfolioAction } from "@/lib/actions/portfolios";
 import type { PortfolioRole } from "@/lib/schema";
 
@@ -12,6 +13,7 @@ type Props = {
 
 export function PortfolioRenameForm({ initialName, portfolioRole }: Props) {
   const router = useRouter();
+  const { t } = useI18n();
   const [name, setName] = useState(initialName);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -37,23 +39,25 @@ export function PortfolioRenameForm({ initialName, portfolioRole }: Props) {
     }
 
     setName(result.name);
-    setSuccess("Portfolio renamed.");
+    setSuccess(t.settings.renamedSuccess);
     setPending(false);
     router.refresh();
   }
 
   return (
     <section className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
-      <h2 className="text-sm font-semibold text-zinc-200">Portfolio name</h2>
+      <h2 className="text-sm font-semibold text-zinc-200">
+        {t.settings.renameTitle}
+      </h2>
       <p className="mt-1 text-sm text-zinc-400">
-        Rename the active portfolio. The new name appears in the header switcher.
+        {t.settings.renameSubtitle}
       </p>
 
       {canEdit ? (
         <form onSubmit={handleSubmit} className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
           <label className="block flex-1 space-y-1.5">
             <span className="text-xs font-medium uppercase tracking-wide text-zinc-400">
-              Name
+              {t.settings.nameLabel}
             </span>
             <input
               value={name}
@@ -68,7 +72,7 @@ export function PortfolioRenameForm({ initialName, portfolioRole }: Props) {
             disabled={pending || name.trim() === "" || name.trim() === initialName.trim()}
             className="btn-primary rounded-lg px-4 py-2 text-sm disabled:opacity-60"
           >
-            {pending ? "Saving…" : "Save name"}
+            {pending ? t.common.saving : t.settings.saveName}
           </button>
         </form>
       ) : (

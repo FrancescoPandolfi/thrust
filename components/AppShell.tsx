@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { logoutAction } from "@/lib/actions/auth";
+import { useI18n } from "@/components/I18nProvider";
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import {
   NavigationProgressProvider,
   useNavigationProgress,
@@ -11,13 +13,6 @@ import { PortfolioSwitcher } from "@/components/PortfolioSwitcher";
 import { RefreshPricesButton } from "@/components/RefreshPricesButton";
 import type { PortfolioSummary, PortfolioViewContext } from "@/lib/portfolios";
 import type { UserRole } from "@/lib/schema";
-
-const NAV = [
-  { href: "/", label: "Portfolio" },
-  { href: "/net-worth", label: "Net Worth" },
-  { href: "/piano", label: "Piano" },
-  { href: "/settings", label: "Settings" },
-];
 
 type AppShellNavProps = {
   role: UserRole;
@@ -37,7 +32,13 @@ function AppShellNav({
 }: AppShellNavProps) {
   const pathname = usePathname();
   const { start } = useNavigationProgress();
-  const navItems = NAV;
+  const { t } = useI18n();
+  const navItems = [
+    { href: "/", label: t.nav.portfolio },
+    { href: "/net-worth", label: t.nav.netWorth },
+    { href: "/piano", label: t.nav.plan },
+    { href: "/settings", label: t.nav.settings },
+  ];
 
   return (
     <>
@@ -87,15 +88,16 @@ function AppShellNav({
           />
           {readOnly && portfolioContext?.viewMode !== "aggregate" && (
             <span className="hidden rounded-md border border-zinc-700 bg-zinc-800/60 px-2.5 py-1 text-xs font-medium text-zinc-400 sm:inline">
-              Read-only
+              {t.common.readOnly}
             </span>
           )}
+          <LanguageSwitcher />
           <form action={logoutAction}>
             <button
               type="submit"
               className="cursor-pointer rounded-md bg-zinc-800 px-3 py-1.5 text-sm text-zinc-200 transition-colors hover:bg-zinc-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
             >
-              Logout
+              {t.nav.logout}
             </button>
           </form>
         </div>

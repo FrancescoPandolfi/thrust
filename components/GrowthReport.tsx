@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useState } from "react";
+import { useI18n } from "@/components/I18nProvider";
 import { ChevronRightIcon } from "@/components/icons/ActionIcons";
 import { formatDate, formatEur, formatMonthYear, formatPct } from "@/lib/format";
 import type { GrowthRow, GrowthYear } from "@/lib/returns";
@@ -48,6 +49,7 @@ function GrowthCells({ row }: { row: GrowthRow }) {
 }
 
 export function GrowthReport({ years, embedded = false }: Props) {
+  const { t } = useI18n();
   const [expandedYears, setExpandedYears] = useState<Set<string>>(
     () => new Set(years.length > 0 ? [years[0].period] : []),
   );
@@ -89,10 +91,10 @@ export function GrowthReport({ years, embedded = false }: Props) {
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-zinc-800 px-4 py-3">
         <div>
           <h2 className="text-sm font-medium text-zinc-200">
-            Monthly &amp; yearly growth
+            {t.earnings.monthlyYearlyGrowth}
           </h2>
           <p className="mt-0.5 text-xs text-zinc-500">
-            Investments only · since {formatDate(firstDate)}
+            {t.earnings.investmentsOnlySince(formatDate(firstDate))}
           </p>
         </div>
         {years.length > 1 && (
@@ -101,7 +103,7 @@ export function GrowthReport({ years, embedded = false }: Props) {
             onClick={toggleAll}
             className="cursor-pointer rounded-md border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-xs font-medium text-zinc-400 transition-colors hover:border-zinc-700 hover:text-zinc-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
           >
-            {allExpanded ? "Collapse all" : "Expand all"}
+            {allExpanded ? t.earnings.collapseAll : t.earnings.expandAll}
           </button>
         )}
       </div>
@@ -109,13 +111,13 @@ export function GrowthReport({ years, embedded = false }: Props) {
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-zinc-800 text-left text-xs uppercase tracking-wide text-zinc-400">
-              <th className="px-4 py-3">Period</th>
-              <th className="px-4 py-3 text-right">Start value</th>
-              <th className="px-4 py-3 text-right">End value</th>
-              <th className="px-4 py-3 text-right">Growth €</th>
-              <th className="px-4 py-3 text-right">Growth %</th>
-              <th className="px-4 py-3 text-right">Net deposits</th>
-              <th className="px-4 py-3 text-right">Market return</th>
+              <th className="px-4 py-3">{t.earnings.period}</th>
+              <th className="px-4 py-3 text-right">{t.earnings.startValue}</th>
+              <th className="px-4 py-3 text-right">{t.earnings.endValue}</th>
+              <th className="px-4 py-3 text-right">{t.earnings.growthEur}</th>
+              <th className="px-4 py-3 text-right">{t.earnings.growthPct}</th>
+              <th className="px-4 py-3 text-right">{t.earnings.netDeposits}</th>
+              <th className="px-4 py-3 text-right">{t.earnings.marketReturn}</th>
             </tr>
           </thead>
           <tbody>
@@ -140,7 +142,9 @@ export function GrowthReport({ years, embedded = false }: Props) {
                         {!isExpanded && year.months.length > 0 && (
                           <span className="font-sans text-[11px] font-normal text-zinc-500">
                             {year.months.length}{" "}
-                            {year.months.length === 1 ? "mo" : "mos"}
+                            {year.months.length === 1
+                              ? t.earnings.monthSingle
+                              : t.earnings.monthPlural}
                           </span>
                         )}
                       </button>
