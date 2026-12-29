@@ -69,7 +69,7 @@ export type LiveDayInput = {
   inProgress: boolean;
 };
 
-const FLAT_EUR_THRESHOLD = 0.005;
+export const FLAT_EUR_THRESHOLD = 0.005;
 
 export function mergeDailyWithToday(
   daily: DailyReturnRow[],

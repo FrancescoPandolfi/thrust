@@ -20,11 +20,12 @@ import type {
   MonthlyReturnRow,
   WeeklyReturnRow,
 } from "@/lib/returns";
-import type {
-  CurrentPeriodSummaries,
-  PeriodAnalytics,
-  PeriodMetric,
-  YearlyReturnRow,
+import {
+  FLAT_EUR_THRESHOLD,
+  type CurrentPeriodSummaries,
+  type PeriodAnalytics,
+  type PeriodMetric,
+  type YearlyReturnRow,
 } from "@/lib/returns-analytics";
 
 type Period = "daily" | "weekly" | "monthly" | "yearly";
@@ -118,7 +119,8 @@ export function EarningsSection({
 
   const dailyChartData = useMemo(
     () =>
-      [...daily]
+      daily
+        .filter((row) => Math.abs(row.returnEur) > FLAT_EUR_THRESHOLD)
         .sort((a, b) => a.date.localeCompare(b.date))
         .map((row) => ({
           date: formatDate(row.date),
