@@ -37,6 +37,11 @@ export type PlanChecklistItem = {
   label: string;
 };
 
+export type PlanMilestone = {
+  amountEur: number;
+  label: string;
+};
+
 export type PlanParameters = {
   title: string;
   horizon: string;
@@ -52,6 +57,11 @@ export type PlanParameters = {
   mfBandMaxSoftPct: number;
   mfBandMaxPct: number;
   pacOptionBNote: string;
+  portfolioTargetEur?: number | null;
+  monthlyIncomeTargetEur?: number | null;
+  regimePacEur?: number | null;
+  expectedRealReturnPct?: number | null;
+  milestones?: PlanMilestone[];
 };
 
 export type InvestmentPlanDocument = {

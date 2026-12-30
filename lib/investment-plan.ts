@@ -108,6 +108,30 @@ export type DrawdownAnalysis = {
   sustainablePortfolioDrawdownPct: number;
 };
 
+export type GoalProgressAnalysis = {
+  targetEur: number;
+  currentEur: number;
+  remainingEur: number;
+  progressPct: number;
+  reached: boolean;
+  monthlyIncomeTargetEur: number | null;
+  coveredMonthlyIncomeEur: number | null;
+  regimePacEur: number;
+  expectedRealReturnPct: number;
+  milestones: {
+    amountEur: number;
+    label: string;
+    reached: boolean;
+    remainingEur: number;
+    pctOfTarget: number;
+  }[];
+  nextMilestone: {
+    amountEur: number;
+    label: string;
+    remainingEur: number;
+  } | null;
+};
+
 export type EvaluatedInvestmentPlan = {
   hasPlan: true;
   syncedAt: string;
@@ -137,6 +161,7 @@ export type EvaluatedInvestmentPlan = {
   cryptoRule: CryptoRuleStatus;
   pacSuggestion: PacSuggestion;
   drawdown: DrawdownAnalysis;
+  goalProgress: GoalProgressAnalysis | null;
 };
 
 export type MissingInvestmentPlan = {
@@ -664,6 +689,60 @@ export async function loadInvestmentPlanPageData(): Promise<InvestmentPlanPageDa
     sustainablePortfolioDrawdownPct,
   };
 
+  // Portfolio Goal Progress Analysis
+  let goalProgress: GoalProgressAnalysis | null = null;
+  const targetEur = params.portfolioTargetEur ?? null;
+  if (targetEur && targetEur > 0) {
+    const remainingEur = Math.max(0, targetEur - investedEur);
+    const rawProgressPct = (investedEur / targetEur) * 100;
+    const progressPct = Math.min(100, Math.max(0, rawProgressPct));
+    const monthlyIncomeTargetEur = params.monthlyIncomeTargetEur ?? null;
+    const coveredMonthlyIncomeEur =
+      monthlyIncomeTargetEur && monthlyIncomeTargetEur > 0
+        ? (investedEur / targetEur) * monthlyIncomeTargetEur
+        : null;
+    const regimePacEur =
+      params.regimePacEur && params.regimePacEur > 0
+        ? params.regimePacEur
+        : params.monthlyPacEur;
+    const expectedRealReturnPct =
+      params.expectedRealReturnPct != null && params.expectedRealReturnPct >= 0
+        ? params.expectedRealReturnPct
+        : 5;
+
+    const milestones = (params.milestones ?? [])
+      .filter((m) => m.amountEur > 0 && m.amountEur < targetEur)
+      .map((m) => ({
+        amountEur: m.amountEur,
+        label: m.label,
+        reached: investedEur >= m.amountEur,
+        remainingEur: Math.max(0, m.amountEur - investedEur),
+        pctOfTarget: (m.amountEur / targetEur) * 100,
+      }));
+
+    const nextMilestoneItem = milestones.find((m) => !m.reached) ?? null;
+
+    goalProgress = {
+      targetEur,
+      currentEur: investedEur,
+      remainingEur,
+      progressPct,
+      reached: investedEur >= targetEur,
+      monthlyIncomeTargetEur,
+      coveredMonthlyIncomeEur,
+      regimePacEur,
+      expectedRealReturnPct,
+      milestones,
+      nextMilestone: nextMilestoneItem
+        ? {
+            amountEur: nextMilestoneItem.amountEur,
+            label: nextMilestoneItem.label,
+            remainingEur: nextMilestoneItem.remainingEur,
+          }
+        : null,
+    };
+  }
+
   return {
     hasPlan: true,
     syncedAt: planRecord.syncedAt.toISOString(),
@@ -693,5 +772,6 @@ export async function loadInvestmentPlanPageData(): Promise<InvestmentPlanPageDa
     cryptoRule,
     pacSuggestion,
     drawdown,
+    goalProgress,
   };
 }

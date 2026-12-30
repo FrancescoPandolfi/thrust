@@ -10,6 +10,7 @@ import {
 } from "@/lib/actions/plan";
 import type {
   EvaluatedInvestmentPlan,
+  GoalProgressAnalysis,
   InvestmentPlanPageData,
 } from "@/lib/investment-plan";
 import type {
@@ -180,6 +181,254 @@ function ManagedFuturesBandBar({
   );
 }
 
+function estimateMonthsToGoal(
+  currentEur: number,
+  targetEur: number,
+  monthlyPacEur: number,
+  annualRealReturnPct: number,
+): number | null {
+  if (currentEur >= targetEur) return 0;
+  if (monthlyPacEur <= 0 && annualRealReturnPct <= 0) return null;
+
+  const monthlyRate =
+    annualRealReturnPct > 0
+      ? Math.pow(1 + annualRealReturnPct / 100, 1 / 12) - 1
+      : 0;
+
+  let value = currentEur;
+  for (let months = 1; months <= 720; months++) {
+    value = value * (1 + monthlyRate) + monthlyPacEur;
+    if (value >= targetEur) return months;
+  }
+  return null;
+}
+
+function formatDurationIt(months: number | null): string {
+  if (months == null) return "—";
+  if (months <= 0) return "Raggiunto";
+  const years = Math.floor(months / 12);
+  const remMonths = months % 12;
+  if (years === 0) return `${remMonths} ${remMonths === 1 ? "mese" : "mesi"}`;
+  if (remMonths === 0) return `${years} ${years === 1 ? "anno" : "anni"}`;
+  return `${years}a ${remMonths}m`;
+}
+
+function estimatedYearFromMonths(months: number | null): number | null {
+  if (months == null) return null;
+  const now = new Date();
+  return Math.floor((now.getFullYear() * 12 + now.getMonth() + months) / 12);
+}
+
+function formatCompactEur(value: number): string {
+  if (value >= 1_000_000) {
+    return `${(value / 1_000_000).toLocaleString("it-IT", { maximumFractionDigits: 2 })}M €`;
+  }
+  if (value >= 1_000) {
+    return `${Math.round(value / 1_000)}k €`;
+  }
+  return formatEur(value);
+}
+
+function GoalProgressSection({ goal }: { goal: GoalProgressAnalysis }) {
+  const [simulatedPacEur, setSimulatedPacEur] = useState(goal.regimePacEur);
+
+  const pacOptions = Array.from(
+    new Set([1500, 2000, 3000, 4000, goal.regimePacEur].filter((v) => v > 0)),
+  ).sort((a, b) => a - b);
+
+  const baseReturnPct = goal.expectedRealReturnPct;
+  const cautiousReturnPct = Math.max(0, baseReturnPct - 1.5);
+
+  const baseMonths = estimateMonthsToGoal(
+    goal.currentEur,
+    goal.targetEur,
+    simulatedPacEur,
+    baseReturnPct,
+  );
+  const cautiousMonths = estimateMonthsToGoal(
+    goal.currentEur,
+    goal.targetEur,
+    simulatedPacEur,
+    cautiousReturnPct,
+  );
+  const zeroReturnMonths = estimateMonthsToGoal(
+    goal.currentEur,
+    goal.targetEur,
+    simulatedPacEur,
+    0,
+  );
+
+  const baseYear = estimatedYearFromMonths(baseMonths);
+  const zeroReturnYear = estimatedYearFromMonths(zeroReturnMonths);
+
+  return (
+    <section className="rounded-xl border border-zinc-800 bg-zinc-900 p-5">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <p className="text-xs font-medium uppercase tracking-wide text-zinc-400">
+              Obiettivo Portafoglio
+            </p>
+            <span
+              className={`rounded-md border px-2 py-0.5 font-mono text-xs font-semibold tabular-nums ${
+                goal.reached
+                  ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                  : "border-accent/30 bg-accent/10 text-accent"
+              }`}
+            >
+              {formatPercentPoints(goal.progressPct)} raggiunto
+            </span>
+          </div>
+          <p className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-zinc-100">
+            {formatEur(goal.currentEur)}
+            <span className="ml-2 text-base font-normal text-zinc-500">
+              / {formatEur(goal.targetEur)}
+            </span>
+          </p>
+        </div>
+
+        {/* Interactive PAC simulator pills */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="mr-1 text-[11px] text-zinc-500">Simula PAC:</span>
+          {pacOptions.map((amount) => {
+            const active = simulatedPacEur === amount;
+            return (
+              <button
+                key={amount}
+                type="button"
+                onClick={() => setSimulatedPacEur(amount)}
+                className={`cursor-pointer rounded-md border px-2 py-1 font-mono text-xs tabular-nums transition-colors ${
+                  active
+                    ? "border-accent/50 bg-accent/15 text-accent"
+                    : "border-zinc-800 bg-zinc-950/60 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200"
+                }`}
+              >
+                {amount.toLocaleString("it-IT")} €
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Progress Bar with Milestones */}
+      <div className="mt-4">
+        <div className="relative h-3 w-full overflow-hidden rounded-full bg-zinc-800">
+          <div
+            className="h-full rounded-full bg-accent transition-[width] duration-300"
+            style={{ width: `${goal.progressPct}%` }}
+          />
+          {goal.milestones.map((milestone) => (
+            <div
+              key={milestone.label}
+              className={`absolute inset-y-0 w-0.5 ${
+                milestone.reached ? "bg-zinc-950/70" : "bg-zinc-400/80"
+              }`}
+              style={{ left: `${milestone.pctOfTarget}%` }}
+              title={`${milestone.label}: ${formatEur(milestone.amountEur)}`}
+            />
+          ))}
+        </div>
+
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-500">
+          <div className="flex flex-wrap items-center gap-3">
+            {goal.milestones.map((milestone) => (
+              <span
+                key={milestone.label}
+                className={`inline-flex items-center gap-1 font-mono tabular-nums ${
+                  milestone.reached ? "text-emerald-400" : "text-zinc-400"
+                }`}
+              >
+                <span>{milestone.reached ? "✓" : "◦"}</span>
+                <span>
+                  {formatCompactEur(milestone.amountEur)} {milestone.label}
+                </span>
+              </span>
+            ))}
+          </div>
+          {goal.nextMilestone && (
+            <span className="font-mono tabular-nums text-zinc-300">
+              Prossima tappa ({goal.nextMilestone.label}): mancano{" "}
+              <strong className="text-accent">
+                {formatEur(goal.nextMilestone.remainingEur)}
+              </strong>
+            </span>
+          )}
+        </div>
+      </div>
+
+      {/* 4 Goal Metrics */}
+      <div className="mt-4 grid grid-cols-1 gap-3 border-t border-zinc-800 pt-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="rounded-lg border border-zinc-800/80 bg-zinc-950/60 p-3">
+          <p className="text-[11px] uppercase tracking-wide text-zinc-500">
+            Mancano al target
+          </p>
+          <p className="mt-1 font-mono text-lg font-semibold tabular-nums text-zinc-100">
+            {goal.reached ? "0,00 €" : formatEur(goal.remainingEur)}
+          </p>
+          <p className="mt-0.5 font-mono text-[11px] tabular-nums text-zinc-400">
+            {goal.reached
+              ? `+${formatEur(goal.currentEur - goal.targetEur)} oltre il target`
+              : `${formatPercentPoints(100 - goal.progressPct)} restante`}
+          </p>
+        </div>
+
+        {goal.monthlyIncomeTargetEur != null &&
+          goal.coveredMonthlyIncomeEur != null && (
+            <div className="rounded-lg border border-zinc-800/80 bg-zinc-950/60 p-3">
+              <p className="text-[11px] uppercase tracking-wide text-zinc-500">
+                Rendita netta coperta
+              </p>
+              <p className="mt-1 font-mono text-lg font-semibold tabular-nums text-emerald-400">
+                {formatEur(goal.coveredMonthlyIncomeEur)}
+                <span className="ml-1 text-xs font-normal text-zinc-500">
+                  / mese
+                </span>
+              </p>
+              <p className="mt-0.5 font-mono text-[11px] tabular-nums text-zinc-400">
+                Obiettivo {formatEur(goal.monthlyIncomeTargetEur)}/mese reali
+              </p>
+            </div>
+          )}
+
+        <div className="rounded-lg border border-zinc-800/80 bg-zinc-950/60 p-3">
+          <p className="text-[11px] uppercase tracking-wide text-zinc-500">
+            Stima (+{formatPercentPoints(baseReturnPct)} reale/a)
+          </p>
+          <p className="mt-1 font-mono text-lg font-semibold tabular-nums text-accent">
+            {formatDurationIt(baseMonths)}
+            {baseYear != null && !goal.reached && (
+              <span className="ml-1.5 text-xs font-normal text-zinc-400">
+                (~{baseYear})
+              </span>
+            )}
+          </p>
+          <p className="mt-0.5 font-mono text-[11px] tabular-nums text-zinc-400">
+            Prudente (+{formatPercentPoints(cautiousReturnPct)}):{" "}
+            {formatDurationIt(cautiousMonths)}
+          </p>
+        </div>
+
+        <div className="rounded-lg border border-zinc-800/80 bg-zinc-950/60 p-3">
+          <p className="text-[11px] uppercase tracking-wide text-zinc-500">
+            Solo versamenti (0% rend.)
+          </p>
+          <p className="mt-1 font-mono text-lg font-semibold tabular-nums text-zinc-200">
+            {formatDurationIt(zeroReturnMonths)}
+            {zeroReturnYear != null && !goal.reached && (
+              <span className="ml-1.5 text-xs font-normal text-zinc-500">
+                (~{zeroReturnYear})
+              </span>
+            )}
+          </p>
+          <p className="mt-0.5 font-mono text-[11px] tabular-nums text-zinc-400">
+            Con PAC {formatEur(simulatedPacEur)}/mese
+          </p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function PlanContent({ data }: { data: EvaluatedInvestmentPlan }) {
   const { t } = useI18n();
   const [isPending, startTransition] = useTransition();
@@ -193,8 +442,15 @@ function PlanContent({ data }: { data: EvaluatedInvestmentPlan }) {
   const [actionError, setActionError] = useState<string | null>(null);
   const [showRawDocs, setShowRawDocs] = useState(false);
 
-  const { document, totals, managedFutures, cryptoRule, pacSuggestion, drawdown } =
-    data;
+  const {
+    document,
+    totals,
+    managedFutures,
+    cryptoRule,
+    pacSuggestion,
+    drawdown,
+    goalProgress,
+  } = data;
   const params = document.parameters;
 
   const tranches = document.pacPlan.filter((entry) => entry.type === "tranche");
@@ -470,6 +726,9 @@ function PlanContent({ data }: { data: EvaluatedInvestmentPlan }) {
           </p>
         </div>
       </div>
+
+      {/* Portfolio Target Goal & Progress */}
+      {goalProgress && <GoalProgressSection goal={goalProgress} />}
 
       {/* Live Operational Signals */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">

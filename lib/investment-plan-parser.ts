@@ -5,6 +5,7 @@ import type {
   InvestmentPlanDocument,
   PlanChecklistItem,
   PlanInstrumentRole,
+  PlanMilestone,
   PlanPacEntry,
   PlanPacEntryType,
   PlanParameters,
@@ -122,6 +123,23 @@ function parseBool(raw: string | undefined, fallback: boolean): boolean {
   if (["si", "sì", "yes", "true", "1"].includes(normalized)) return true;
   if (["no", "false", "0"].includes(normalized)) return false;
   return fallback;
+}
+
+function parseMilestones(raw: string | undefined): PlanMilestone[] {
+  if (!raw || raw.trim() === "") return [];
+  const items: PlanMilestone[] = [];
+  for (const part of raw.split("|")) {
+    const trimmed = part.trim();
+    if (!trimmed) continue;
+    const colonIdx = trimmed.indexOf(":");
+    if (colonIdx === -1) continue;
+    const amountEur = parseOptionalNumber(trimmed.slice(0, colonIdx));
+    const label = trimmed.slice(colonIdx + 1).trim();
+    if (amountEur && amountEur > 0 && label) {
+      items.push({ amountEur, label });
+    }
+  }
+  return items.sort((a, b) => a.amountEur - b.amountEur);
 }
 
 function parseRole(raw: string | undefined): PlanInstrumentRole {
@@ -291,6 +309,15 @@ export function parseLocalInvestmentPlan(planDir = DEFAULT_PLAN_DIR): {
     mfBandMaxSoftPct: parseNumber(paramMap.get("mf_banda_max_soft_pct"), 6.5),
     mfBandMaxPct: parseNumber(paramMap.get("mf_banda_max_pct"), 7.0),
     pacOptionBNote: paramMap.get("pac_opzione_b_nota") || "",
+    portfolioTargetEur: parseOptionalNumber(paramMap.get("target_portafoglio_eur")),
+    monthlyIncomeTargetEur: parseOptionalNumber(
+      paramMap.get("rendita_mensile_target_eur"),
+    ),
+    regimePacEur: parseOptionalNumber(paramMap.get("pac_regime_eur")),
+    expectedRealReturnPct: parseOptionalNumber(
+      paramMap.get("rendimento_reale_atteso_pct"),
+    ),
+    milestones: parseMilestones(paramMap.get("soglie_intermedie_eur")),
   };
 
   const targets: PlanTargetItem[] = parseSemicolonCsv(targetsRaw)
